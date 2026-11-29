@@ -23,9 +23,9 @@
     # Пытаемся загрузить нативную библиотеку
     sget-object v0, Lcom/blackhub/bronline/bypass/BypassLoader;->LIB_NAME:Ljava/lang/String;
 
-    .try_start :
+    .try_start :try_start_0
         invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
-    .try_end :
+    .try_end :try_end_0
     .catch Ljava/lang/UnsatisfiedLinkError; {:try_start_0 .. :try_end_0} :catch_load_fail
 
     # --- Успех ---

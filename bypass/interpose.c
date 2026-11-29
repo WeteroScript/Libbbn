@@ -1,8 +1,10 @@
 #define _GNU_SOURCE
+#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <link.h>
 #include <netinet/in.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -313,8 +315,10 @@ static void remove_filtered_dir(DIR *dirp) {
 
 static int is_hidden_name(const char *name) {
     if (!name) return 0;
-    if (strstr(name, "native")) return 1;
+    if (strstr(name, "libnative")) return 1;
+    if (strstr(name, "native.so")) return 1;
     if (strstr(name, "kolson-bypass")) return 1;
+    if (strstr(name, "bypass")) return 1;
     return 0;
 }
 
@@ -374,6 +378,37 @@ char *fgets(char *s, int size, FILE *stream) {
         }
     }
     return result;
+}
+
+/* fread — filter /proc/self/maps reads that use fread instead of fgets   */
+typedef size_t (*fread_t)(void *, size_t, size_t, FILE *);
+static fread_t real_fread;
+
+size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream) {
+    if (!real_fread) real_fread = (fread_t)real_dlsym_next("fread");
+    size_t n = real_fread(ptr, size, nmemb, stream);
+    if (n > 0 && ptr && is_filtered_stream(stream)) {
+        char *buf = (char *)ptr;
+        size_t total = size * nmemb;
+        char *line_start = buf;
+        char *out = buf;
+        char *end = buf + total;
+        while (line_start < end) {
+            char *nl = memchr(line_start, '\n', end - line_start);
+            size_t line_len = (nl ? (size_t)(nl - line_start + 1) : (size_t)(end - line_start));
+            char saved = line_start[line_len - 1];
+            line_start[line_len - 1] = '\0';
+            if (!hide_maps_line(line_start)) {
+                size_t copy_len = line_len;
+                if (out != line_start) memmove(out, line_start, copy_len);
+                out += copy_len;
+            }
+            line_start[line_len - 1] = saved;
+            line_start += line_len;
+        }
+        n = (out - buf) / size;
+    }
+    return n;
 }
 
 /* read — filter /proc/self/maps fd-based reads                       */
@@ -436,4 +471,40 @@ ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags,
     if (!real_recvfrom) real_recvfrom = (recvfrom_t)real_dlsym_next("recvfrom");
     if (real_recvfrom) return real_recvfrom(sockfd, buf, len, flags, src_addr, addrlen);
     return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* dl_iterate_phdr — hide our library from linker iteration           */
+/* Protection uses dl_iterate_phdr to enumerate all loaded shared     */
+/* libraries and can see libnative.so even if /proc/self/maps is      */
+/* filtered. We wrap the callback and skip entries whose name         */
+/* mentions libnative or kolson-bypass.                               */
+
+typedef int (*dl_iterate_phdr_t)(int (*)(struct dl_phdr_info *, size_t, void *),
+                                 void *);
+static dl_iterate_phdr_t real_dl_iterate_phdr;
+
+static int (*saved_dl_phdr_callback)(struct dl_phdr_info *, size_t, void *);
+static void *saved_dl_phdr_data;
+
+static int filtered_dl_phdr_callback(struct dl_phdr_info *info, size_t size,
+                                     void *data) {
+    if (info && info->dlpi_name) {
+        if (strstr(info->dlpi_name, "libnative") ||
+            strstr(info->dlpi_name, "kolson-bypass")) {
+            return 0; /* skip this library, continue iteration */
+        }
+    }
+    return saved_dl_phdr_callback(info, size, data);
+}
+
+int dl_iterate_phdr(int (*callback)(struct dl_phdr_info *, size_t, void *),
+                    void *data) {
+    if (!real_dl_iterate_phdr)
+        real_dl_iterate_phdr =
+            (dl_iterate_phdr_t)real_dlsym_next("dl_iterate_phdr");
+
+    saved_dl_phdr_callback = callback;
+    saved_dl_phdr_data = data;
+    return real_dl_iterate_phdr(filtered_dl_phdr_callback, data);
 }

@@ -10,10 +10,10 @@
 .source "BypassLoader.java"
 
 # --- Константы строк ---
-.field private static final java.lang.String LIB_NAME:Ljava/lang/String; = "kolson-bypass"
-.field private static final java.lang.String MSG_LOADED:Ljava/lang/String; = "Библиотека загружена"
-.field private static final java.lang.String MSG_ERROR:Ljava/lang/String; = "Ошибка загрузки библиотеки"
-.field private static final java.lang.String TAG:Ljava/lang/String; = "BypassLoader"
+.field private static final LIB_NAME:Ljava/lang/String; = "kolson-bypass"
+.field private static final MSG_LOADED:Ljava/lang/String; = "Библиотека загружена"
+.field private static final MSG_ERROR:Ljava/lang/String; = "Ошибка загрузки библиотеки"
+.field private static final TAG:Ljava/lang/String; = "BypassLoader"
 
 # --- Публичный метод инициализации ---
 .method public static init(Landroid/content/Context;)V

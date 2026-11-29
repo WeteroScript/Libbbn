@@ -236,6 +236,9 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
     if (flags & O_CREAT) mode = va_arg(ap, mode_t);
     va_end(ap);
     int fd = real_openat(dirfd, pathname, flags, mode);
+    if (fd >= 0 && pathname && strstr(pathname, "/proc/self/maps")) {
+        add_filtered_fd(fd);
+    }
     return fd;
 }
 

@@ -467,29 +467,24 @@ static EGLSwapBuffersProc g_real_eglSwapBuffers = NULL;
 typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 static EGLMakeCurrentProc g_real_eglMakeCurrent = NULL;
 
-static void gui_resolve_egl(void) {
-    if (g_real_eglSwapBuffers || g_real_eglMakeCurrent) return;
-    /* Пробуем получить хендл на libEGL.so, уже загруженную в процессе */
-    void *egl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
-    if (!egl_handle) egl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
-    if (!egl_handle) egl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
-    if (!egl_handle) {
-        gui_debug_log("[GUI] Cannot find libEGL.so");
-        return;
-    }
-    if (!g_real_eglSwapBuffers) {
-        g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(egl_handle, "eglSwapBuffers");
-        gui_debug_log("[GUI] Resolved eglSwapBuffers=%p", (void *)g_real_eglSwapBuffers);
-    }
-    if (!g_real_eglMakeCurrent) {
-        g_real_eglMakeCurrent = (EGLMakeCurrentProc)dlsym(egl_handle, "eglMakeCurrent");
-        gui_debug_log("[GUI] Resolved eglMakeCurrent=%p", (void *)g_real_eglMakeCurrent);
-    }
-    dlclose(egl_handle);
+typedef EGLBoolean (*EGLSwapBuffersProc)(EGLDisplay, EGLSurface);
+static EGLSwapBuffersProc g_real_eglSwapBuffers = NULL;
+
+/* Также перехватываем eglMakeCurrent чтобы знать текущий контекст */
+typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
+static EGLMakeCurrentProc g_real_eglMakeCurrent = NULL;
+
+/* RTLD_DEFAULT работает корректно: с -fvisibility=hidden наши символы
+ * не экспортируются, поэтому dlsym найдёт реальную функцию из libEGL.so,
+ * а не наш хук. Рекурсии не будет. */
+static inline void *gui_dlsym_next(const char *name) {
+    return dlsym(RTLD_DEFAULT, name);
 }
 
 EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
-    gui_resolve_egl();
+    if (!g_real_eglMakeCurrent) {
+        g_real_eglMakeCurrent = (EGLMakeCurrentProc)gui_dlsym_next("eglMakeCurrent");
+    }
     if (g_real_eglMakeCurrent) {
         g_egl_dpy = dpy;
         g_egl_surf = draw;
@@ -501,7 +496,9 @@ EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLC
 }
 
 EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
-    gui_resolve_egl();
+    if (!g_real_eglSwapBuffers) {
+        g_real_eglSwapBuffers = (EGLSwapBuffersProc)gui_dlsym_next("eglSwapBuffers");
+    }
     gui_debug_log("[GUI] eglSwapBuffers called dpy=%p surf=%p real=%p", (void *)dpy, (void *)surf, (void *)g_real_eglSwapBuffers);
 
     EGLint w = 0, h = 0;

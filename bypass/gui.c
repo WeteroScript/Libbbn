@@ -467,10 +467,29 @@ static EGLSwapBuffersProc g_real_eglSwapBuffers = NULL;
 typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 static EGLMakeCurrentProc g_real_eglMakeCurrent = NULL;
 
-EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
-    if (!g_real_eglMakeCurrent) {
-        g_real_eglMakeCurrent = (EGLMakeCurrentProc)dlsym(RTLD_NEXT, "eglMakeCurrent");
+static void gui_resolve_egl(void) {
+    if (g_real_eglSwapBuffers || g_real_eglMakeCurrent) return;
+    /* Пробуем получить хендл на libEGL.so, уже загруженную в процессе */
+    void *egl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!egl_handle) egl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!egl_handle) egl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!egl_handle) {
+        gui_debug_log("[GUI] Cannot find libEGL.so");
+        return;
     }
+    if (!g_real_eglSwapBuffers) {
+        g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(egl_handle, "eglSwapBuffers");
+        gui_debug_log("[GUI] Resolved eglSwapBuffers=%p", (void *)g_real_eglSwapBuffers);
+    }
+    if (!g_real_eglMakeCurrent) {
+        g_real_eglMakeCurrent = (EGLMakeCurrentProc)dlsym(egl_handle, "eglMakeCurrent");
+        gui_debug_log("[GUI] Resolved eglMakeCurrent=%p", (void *)g_real_eglMakeCurrent);
+    }
+    dlclose(egl_handle);
+}
+
+EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
+    gui_resolve_egl();
     if (g_real_eglMakeCurrent) {
         g_egl_dpy = dpy;
         g_egl_surf = draw;
@@ -482,9 +501,7 @@ EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLC
 }
 
 EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
-    if (!g_real_eglSwapBuffers) {
-        g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(RTLD_NEXT, "eglSwapBuffers");
-    }
+    gui_resolve_egl();
     gui_debug_log("[GUI] eglSwapBuffers called dpy=%p surf=%p real=%p", (void *)dpy, (void *)surf, (void *)g_real_eglSwapBuffers);
 
     EGLint w = 0, h = 0;

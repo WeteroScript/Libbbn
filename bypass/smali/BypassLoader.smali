@@ -1,5 +1,5 @@
 # BypassLoader.smali
-# Отдельный класс для загрузки libkolson-bypass.so с уведомлением через Toast.
+# Отдельный класс для загрузки libnative.so с уведомлением через Toast.
 #
 # Использование: вызовите из любого места (например, MainActivity.onCreate):
 #   Lcom/blackhub/bronline/bypass/BypassLoader;->init(Landroid/content/Context;)V

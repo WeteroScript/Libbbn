@@ -214,8 +214,10 @@ int open(const char *pathname, int flags, ...) {
     if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
     va_list ap;
     va_start(ap, flags);
-    int fd = real_open(pathname, flags, ap);
+    mode_t mode = 0;
+    if (flags & O_CREAT) mode = va_arg(ap, mode_t);
     va_end(ap);
+    int fd = real_open(pathname, flags, mode);
     if (fd >= 0 && pathname && strstr(pathname, "/proc/self/maps")) {
         add_filtered_fd(fd);
     }
@@ -230,8 +232,10 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
     if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
     va_list ap;
     va_start(ap, flags);
-    int fd = real_openat(dirfd, pathname, flags, ap);
+    mode_t mode = 0;
+    if (flags & O_CREAT) mode = va_arg(ap, mode_t);
     va_end(ap);
+    int fd = real_openat(dirfd, pathname, flags, mode);
     return fd;
 }
 
@@ -307,7 +311,6 @@ static void remove_filtered_dir(DIR *dirp) {
 static int is_hidden_name(const char *name) {
     if (!name) return 0;
     if (strstr(name, "native")) return 1;
-    if (strstr(name, "kolson-bypass")) return 1;
     if (strstr(name, "kolson-bypass")) return 1;
     return 0;
 }
@@ -428,11 +431,6 @@ static recvfrom_t real_recvfrom;
 ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags,
                  struct sockaddr *src_addr, socklen_t *addrlen) {
     if (!real_recvfrom) real_recvfrom = (recvfrom_t)real_dlsym_next("recvfrom");
-    (void)buf; (void)len; (void)flags; (void)src_addr; (void)addrlen;
-    if (real_recvfrom) {
-        ssize_t n = real_recvfrom(sockfd, buf, len, flags, src_addr, addrlen);
-        if (n > 0 && buf) memset(buf, 0, n);
-        return n;
-    }
+    if (real_recvfrom) return real_recvfrom(sockfd, buf, len, flags, src_addr, addrlen);
     return 0;
 }

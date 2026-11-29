@@ -12,6 +12,10 @@ shared library (Android API 24, NDK r27) decompiled with Ghidra 12.1.4.
   - `index.json` / `INDEX.md` — machine and human catalog of every function
     record (regenerate with `scripts/index_decompilation.py`).
   - `REPORT.md` — import surface, obfuscation patterns, entry points, next steps.
+- `bypass/` — `libkolson-bypass.so`, a separate AArch64 Android library that
+  disables the protection in `libkolson.so` (client check, neizzir dm login /
+  heartbeat, fingerprinting, integrity files, phone-home sockets).
+- `scripts/index_decompilation.py` — index generator.
 
 ## Library at a glance
 
@@ -29,6 +33,13 @@ Browse `decompiled/libkolson/pseudocode/` by address order, or look up a VA in
 `decompiled/libkolson/index.json` / `INDEX.md`. `JNI_OnLoad` lives in
 `pseudocode/part_034.c`; the native-method table builders it calls are the
 natural starting point for the Java-facing surface.
+
+To build the bypass, see `bypass/README.md`: fill `bypass/addr.h` with the real
+addresses from your disassembly of `libkolson.so`, build with the NDK
+(`arm64-v8a`, `android-24`), and load `libkolson-bypass.so` before
+`libkolson.so` via `LD_PRELOAD` or an early `dlopen`. The constructor resolves
+libkolson's runtime base from `/proc/self/maps` and installs the hooks
+automatically.
 
 No original binary is included — pseudocode is heuristic output, not
 guaranteed to match the original source.

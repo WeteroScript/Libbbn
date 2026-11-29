@@ -39,6 +39,72 @@
  * are required for this part.
  */
 
+#include <pthread.h>
+#include <time.h>
+
+/* ------------------------------------------------------------------ */
+/* Thread-safe circular log buffer for GUI overlay                    */
+
+#define BYPASS_LOG_MAX_LINES 2048
+#define BYPASS_LOG_LINE_MAX 512
+
+typedef struct {
+    char buf[BYPASS_LOG_LINE_MAX];
+    uint64_t ts_ns;
+} bypass_log_line_t;
+
+static bypass_log_line_t g_log_buf[BYPASS_LOG_MAX_LINES];
+static int g_log_head = 0;
+static int g_log_count = 0;
+static pthread_mutex_t g_log_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+static void bypass_log(const char *fmt, ...) {
+    char tmp[BYPASS_LOG_LINE_MAX];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    uint64_t ts_ns = (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+
+    pthread_mutex_lock(&g_log_mutex);
+    int idx = (g_log_head + g_log_count) % BYPASS_LOG_MAX_LINES;
+    snprintf(g_log_buf[idx].buf, sizeof(g_log_buf[idx].buf), "%s", tmp);
+    g_log_buf[idx].ts_ns = ts_ns;
+    if (g_log_count < BYPASS_LOG_MAX_LINES) {
+        g_log_count++;
+    } else {
+        g_log_head = (g_log_head + 1) % BYPASS_LOG_MAX_LINES;
+    }
+    pthread_mutex_unlock(&g_log_mutex);
+}
+
+static void bypass_log_get_all(char **lines_out, int *count_out) {
+    pthread_mutex_lock(&g_log_mutex);
+    *count_out = g_log_count;
+    /* Caller must allocate array of pointers; we just fill indices into a
+     * snapshot. To keep it simple, we return count and let GUI iterate
+     * directly over g_log_buf under lock. */
+    pthread_mutex_unlock(&g_log_mutex);
+}
+
+/* Helper: format a maps/fd line for logging */
+static const char *bypass_log_fd_path(int fd) {
+    static char path[256];
+    snprintf(path, sizeof(path), "/proc/self/fd/%d", fd);
+    char link[512];
+    ssize_t n = readlink(path, link, sizeof(link) - 1);
+    if (n > 0) {
+        link[n] = '\0';
+        snprintf(path, sizeof(path), "%s", link);
+    } else {
+        snprintf(path, sizeof(path), "fd=%d", fd);
+    }
+    return path;
+}
+
 static void *real_dlsym_next(const char *name) {
     return dlsym(RTLD_NEXT, name);
 }
@@ -165,13 +231,16 @@ int __system_property_get(const char *name, char *value) {
 
     if (is_benign_prop(name)) {
         if (strcmp(name, "ro.build.fingerprint") == 0) {
+            bypass_log("[__system_property_get] SPOOFED %s -> %s", name, g_fake_fingerprint);
             strncpy(value, g_fake_fingerprint, PROP_VALUE_MAX);
             value[PROP_VALUE_MAX - 1] = '\0';
             return (int)strlen(g_fake_fingerprint);
         }
+        bypass_log("[__system_property_get] BENIGN %s -> (empty)", name);
         if (value) { value[0] = '\0'; }
         return 0;
     }
+    bypass_log("[__system_property_get] PASSTHROUGH %s", name);
     if (real_sys_prop_get) return real_sys_prop_get(name, value);
     if (value) value[0] = '\0';
     return 0;
@@ -186,6 +255,7 @@ static fopen_t real_fopen;
 FILE *fopen(const char *path, const char *mode) {
     if (!real_fopen) real_fopen = (fopen_t)real_dlsym_next("fopen");
     if (is_protected_path(path) || is_bypass_library_path(path)) {
+        bypass_log("[fopen] BLOCKED protected path: %s mode=%s", path ? path : "(null)", mode ? mode : "(null)");
         errno = ENOENT;
         return NULL;
     }
@@ -193,6 +263,7 @@ FILE *fopen(const char *path, const char *mode) {
     if (!fp) return NULL;
 
     if (path && strstr(path, "/proc/self/maps")) {
+        bypass_log("[fopen] FILTERED /proc/self/maps stream fp=%p", (void *)fp);
         add_filtered_stream(fp);
     }
     return fp;
@@ -204,12 +275,14 @@ static fopen64_t real_fopen64;
 FILE *fopen64(const char *path, const char *mode) {
     if (!real_fopen64) real_fopen64 = (fopen64_t)real_dlsym_next("fopen64");
     if (is_protected_path(path) || is_bypass_library_path(path)) {
+        bypass_log("[fopen64] BLOCKED protected path: %s mode=%s", path ? path : "(null)", mode ? mode : "(null)");
         errno = ENOENT;
         return NULL;
     }
     FILE *fp = real_fopen64(path, mode);
     if (!fp) return NULL;
     if (path && strstr(path, "/proc/self/maps")) {
+        bypass_log("[fopen64] FILTERED /proc/self/maps stream fp=%p", (void *)fp);
         add_filtered_stream(fp);
     }
     return fp;
@@ -222,6 +295,7 @@ static open_t real_open;
 int open(const char *pathname, int flags, ...) {
     if (!real_open) real_open = (open_t)real_dlsym_next("open");
     if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        bypass_log("[open] BLOCKED protected path: %s flags=0x%x", pathname ? pathname : "(null)", flags);
         errno = ENOENT;
         return -1;
     }
@@ -232,6 +306,7 @@ int open(const char *pathname, int flags, ...) {
     va_end(ap);
     int fd = real_open(pathname, flags, mode);
     if (fd >= 0 && pathname && strstr(pathname, "/proc/self/maps")) {
+        bypass_log("[open] FILTERED /proc/self/maps fd=%d", fd);
         add_filtered_fd(fd);
     }
     return fd;
@@ -243,6 +318,7 @@ static openat_t real_openat;
 int openat(int dirfd, const char *pathname, int flags, ...) {
     if (!real_openat) real_openat = (openat_t)real_dlsym_next("openat");
     if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        bypass_log("[openat] BLOCKED protected path: %s flags=0x%x dirfd=%d", pathname ? pathname : "(null)", flags, dirfd);
         errno = ENOENT;
         return -1;
     }
@@ -253,6 +329,7 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
     va_end(ap);
     int fd = real_openat(dirfd, pathname, flags, mode);
     if (fd >= 0 && pathname && strstr(pathname, "/proc/self/maps")) {
+        bypass_log("[openat] FILTERED /proc/self/maps fd=%d", fd);
         add_filtered_fd(fd);
     }
     return fd;
@@ -264,6 +341,7 @@ static access_t real_access;
 int access(const char *pathname, int mode) {
     if (!real_access) real_access = (access_t)real_dlsym_next("access");
     if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        bypass_log("[access] BLOCKED protected path: %s mode=0x%x", pathname ? pathname : "(null)", mode);
         errno = ENOENT;
         return -1;
     }
@@ -276,6 +354,7 @@ static stat_t real_stat;
 int stat(const char *pathname, struct stat *statbuf) {
     if (!real_stat) real_stat = (stat_t)real_dlsym_next("stat");
     if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        bypass_log("[stat] BLOCKED protected path: %s", pathname ? pathname : "(null)");
         errno = ENOENT;
         return -1;
     }
@@ -288,6 +367,7 @@ static lstat_t real_lstat;
 int lstat(const char *pathname, struct stat *statbuf) {
     if (!real_lstat) real_lstat = (lstat_t)real_dlsym_next("lstat");
     if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        bypass_log("[lstat] BLOCKED protected path: %s", pathname ? pathname : "(null)");
         errno = ENOENT;
         return -1;
     }
@@ -301,6 +381,7 @@ static xstat_t real___xstat;
 int __xstat(int ver, const char *pathname, struct stat *statbuf) {
     if (!real___xstat) real___xstat = (xstat_t)real_dlsym_next("__xstat");
     if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        bypass_log("[__xstat] BLOCKED protected path: %s", pathname ? pathname : "(null)");
         errno = ENOENT;
         return -1;
     }
@@ -357,10 +438,12 @@ DIR *opendir(const char *name) {
     if (!dirp) return NULL;
 
     /* Mark directories the protection scans for foreign libraries */
-    if (name && (strstr(name, "!NEIZZIR/Modules") ||
+    int is_scan_dir = name && (strstr(name, "!NEIZZIR/Modules") ||
                  strstr(name, "Custom/modules") ||
                  strstr(name, "Modules") ||
-                 strstr(name, "lib"))) {
+                 strstr(name, "lib"));
+    if (is_scan_dir) {
+        bypass_log("[opendir] SCAN DIR: %s dirp=%p", name ? name : "(null)", (void *)dirp);
         add_filtered_dir(dirp);
     }
     return dirp;
@@ -373,8 +456,10 @@ struct dirent *readdir(DIR *dirp) {
     if (!real_readdir) real_readdir = (readdir_t)real_dlsym_next("readdir");
     struct dirent *entry;
     while ((entry = real_readdir(dirp)) != NULL) {
-        if (is_filtered_dir(dirp) && is_hidden_name(entry->d_name))
+        if (is_filtered_dir(dirp) && is_hidden_name(entry->d_name)) {
+            bypass_log("[readdir] HIDDEN entry: %s in filtered dirp=%p", entry->d_name, (void *)dirp);
             continue; /* skip our library files */
+        }
         return entry;
     }
     return NULL;
@@ -385,7 +470,10 @@ static closedir_t real_closedir;
 
 int closedir(DIR *dirp) {
     if (!real_closedir) real_closedir = (closedir_t)real_dlsym_next("closedir");
-    remove_filtered_dir(dirp);
+    if (is_filtered_dir(dirp)) {
+        bypass_log("[closedir] FILTERED DIR: dirp=%p", (void *)dirp);
+        remove_filtered_dir(dirp);
+    }
     return real_closedir(dirp);
 }
 
@@ -399,6 +487,9 @@ char *fgets(char *s, int size, FILE *stream) {
     if (!real_fgets) real_fgets = (fgets_t)real_dlsym_next("fgets");
     char *result = real_fgets(s, size, stream);
     if (result && is_filtered_stream(stream)) {
+        if (strstr(s, "libnative")) {
+            bypass_log("[fgets] HIDDEN maps line: %s", s);
+        }
         while (result && strstr(s, "libnative")) {
             result = real_fgets(s, size, stream);
         }
@@ -419,11 +510,16 @@ size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream) {
         char *line_start = buf;
         char *out = buf;
         char *end = buf + total;
+        int hidden_any = 0;
         while (line_start < end) {
             char *nl = memchr(line_start, '\n', end - line_start);
             size_t line_len = (nl ? (size_t)(nl - line_start + 1) : (size_t)(end - line_start));
             char saved = line_start[line_len - 1];
             line_start[line_len - 1] = '\0';
+            if (strstr(line_start, "libnative")) {
+                bypass_log("[fread] HIDDEN maps line: %s", line_start);
+                hidden_any = 1;
+            }
             if (!hide_maps_line(line_start)) {
                 size_t copy_len = line_len;
                 if (out != line_start) memmove(out, line_start, copy_len);
@@ -431,6 +527,9 @@ size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream) {
             }
             line_start[line_len - 1] = saved;
             line_start += line_len;
+        }
+        if (hidden_any) {
+            bypass_log("[fread] FILTERED /proc/self/maps via fread stream=%p hid=%d", (void *)stream, hidden_any);
         }
         n = (out - buf) / size;
     }
@@ -450,11 +549,16 @@ ssize_t read(int fd, void *buf, size_t count) {
         char *line_start = p;
         char *out = p;
         char *end = p + n;
+        int hidden_any = 0;
         while (line_start < end) {
             char *nl = memchr(line_start, '\n', end - line_start);
             size_t line_len = (nl ? (size_t)(nl - line_start + 1) : (size_t)(end - line_start));
             char saved = line_start[line_len - 1];
             line_start[line_len - 1] = '\0';
+            if (strstr(line_start, "libnative")) {
+                bypass_log("[read] HIDDEN maps line on fd=%d: %s", fd, line_start);
+                hidden_any = 1;
+            }
             if (!hide_maps_line(line_start)) {
                 size_t copy_len = line_len;
                 if (out != line_start) memmove(out, line_start, copy_len);
@@ -462,6 +566,9 @@ ssize_t read(int fd, void *buf, size_t count) {
             }
             line_start[line_len - 1] = saved;
             line_start += line_len;
+        }
+        if (hidden_any) {
+            bypass_log("[read] FILTERED /proc/self/maps fd=%d hid=%d", fd, hidden_any);
         }
         n = (ssize_t)(out - (char *)buf);
     }
@@ -478,12 +585,18 @@ static sendto_t real_sendto;
 ssize_t sendto(int sockfd, const void *buf, size_t len, int flags,
                const struct sockaddr *dest_addr, socklen_t addrlen) {
     if (!real_sendto) real_sendto = (sendto_t)real_dlsym_next("sendto");
+    int bypassed = 0;
     if (dest_addr && addrlen >= sizeof(sa_family_t) &&
         dest_addr->sa_family == AF_INET) {
         const struct sockaddr_in *sin = (const struct sockaddr_in *)dest_addr;
         if (sin->sin_port == 0 /* fill in real port: htons(NEIZZIR_PORT) */) {
+            bypass_log("[sendto] BYPASSED neizzir-dm phone-home sockfd=%d len=%zu port=0", sockfd, len);
+            bypassed = 1;
             return (ssize_t)len;
         }
+    }
+    if (!bypassed) {
+        bypass_log("[sendto] PASSTHROUGH sockfd=%d len=%zu", sockfd, len);
     }
     return real_sendto(sockfd, buf, len, flags, dest_addr, addrlen);
 }
@@ -495,6 +608,7 @@ static recvfrom_t real_recvfrom;
 ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags,
                  struct sockaddr *src_addr, socklen_t *addrlen) {
     if (!real_recvfrom) real_recvfrom = (recvfrom_t)real_dlsym_next("recvfrom");
+    bypass_log("[recvfrom] PASSTHROUGH sockfd=%d len=%zu", sockfd, len);
     if (real_recvfrom) return real_recvfrom(sockfd, buf, len, flags, src_addr, addrlen);
     return 0;
 }
@@ -517,9 +631,12 @@ static int filtered_dl_phdr_callback(struct dl_phdr_info *info, size_t size,
                                      void *data) {
     if (info && info->dlpi_name) {
         if (strstr(info->dlpi_name, "libnative") ||
-            strstr(info->dlpi_name, "kolson-bypass")) {
+            strstr(info->dlpi_name, "kolson-bypass") ||
+            strstr(info->dlpi_name, "bypass")) {
+            bypass_log("[dl_iterate_phdr] HIDDEN lib: %s", info->dlpi_name);
             return 0; /* skip this library, continue iteration */
         }
+        bypass_log("[dl_iterate_phdr] VISIBLE lib: %s", info->dlpi_name);
     }
     return saved_dl_phdr_callback(info, size, data);
 }
@@ -530,6 +647,7 @@ int dl_iterate_phdr(int (*callback)(struct dl_phdr_info *, size_t, void *),
         real_dl_iterate_phdr =
             (dl_iterate_phdr_t)real_dlsym_next("dl_iterate_phdr");
 
+    bypass_log("[dl_iterate_phdr] CALLED callback=%p data=%p", (void *)callback, data);
     saved_dl_phdr_callback = callback;
     saved_dl_phdr_data = data;
     return real_dl_iterate_phdr(filtered_dl_phdr_callback, data);
@@ -560,15 +678,20 @@ long getdents64(int fd, struct linux_dirent64 *dirp, unsigned int count) {
         struct linux_dirent64 *entry = dirp;
         struct linux_dirent64 *out = dirp;
         char *end = (char *)dirp + n;
+        int hidden_any = 0;
         while ((char *)entry < end) {
             size_t reclen = entry->d_reclen;
             if (is_hidden_name(entry->d_name)) {
-                /* skip this entry */
+                bypass_log("[getdents64] HIDDEN entry: %s fd=%d", entry->d_name, fd);
+                hidden_any = 1;
             } else {
                 if (out != entry) memcpy(out, entry, reclen);
                 out = (struct linux_dirent64 *)((char *)out + reclen);
             }
             entry = (struct linux_dirent64 *)((char *)entry + reclen);
+        }
+        if (hidden_any) {
+            bypass_log("[getdents64] FILTERED dir fd=%d hid=%d n=%ld", fd, hidden_any, n);
         }
         n = (long)((char *)out - (char *)dirp);
     }
@@ -591,11 +714,16 @@ ssize_t pread64(int fd, void *buf, size_t count, off64_t offset) {
         char *line_start = p;
         char *out = p;
         char *end = p + n;
+        int hidden_any = 0;
         while (line_start < end) {
             char *nl = memchr(line_start, '\n', end - line_start);
             size_t line_len = (nl ? (size_t)(nl - line_start + 1) : (size_t)(end - line_start));
             char saved = line_start[line_len - 1];
             line_start[line_len - 1] = '\0';
+            if (strstr(line_start, "libnative")) {
+                bypass_log("[pread64] HIDDEN maps line on fd=%d off=%lld: %s", fd, (long long)offset, line_start);
+                hidden_any = 1;
+            }
             if (!hide_maps_line(line_start)) {
                 size_t copy_len = line_len;
                 if (out != line_start) memmove(out, line_start, copy_len);
@@ -603,6 +731,9 @@ ssize_t pread64(int fd, void *buf, size_t count, off64_t offset) {
             }
             line_start[line_len - 1] = saved;
             line_start += line_len;
+        }
+        if (hidden_any) {
+            bypass_log("[pread64] FILTERED /proc/self/maps fd=%d hid=%d", fd, hidden_any);
         }
         n = (ssize_t)(out - (char *)buf);
     }

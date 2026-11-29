@@ -1,0 +1,3138 @@
+Radare2 pdc | ELF VA 0x4489d4 | analyzed through 0x44b14c
+// callconv: x0 arm64 (x0, x1, x2, x3, x4, x5, x6, x7, stack);
+void fcn.004489d4 (void) {
+    [sp - 0x60]! = (x29, 2)
+    [var_10h] = (x28, 2)
+    [var_20h] = (x26, 2)
+    [var_30h] = (x24, 2)
+    [var_40h] = (x22, 2)
+    [var_50h] = (x20, 2)
+    x29 = sp
+    sp -= 0x540
+    mrs x8, tpidr_el0
+    [var_8h] = x8
+    x8 = [x8 + 0x28] // elf_shdr
+    [x29 -0x18] = x8
+    x8 = sp + 0x3b0
+    0x42a358 (x0, x1, x2, x3)
+    x8 = 0x86c9c0
+    ldarb w8, [x8]
+    if (w8 == 0) {
+        x0 = 0x86c9c0
+        0x7508d4 (0x86c9c0, x1, x2, x3)
+        if (!(!w0)) {
+            try { // cleanup at 0x0044aeec
+                0x44d1e8 (0x86c9c0, x1, x2, x3) // try.11291.4489d4.to
+            } cleanup { // try 0x0044a20c..0x0044a210
+                x19 = x0
+                x0 = 0x86c9c0
+            }
+            x8 = 0x86d000
+            w8 = (byte) [x8 + 0x814]
+            if (!(!w8)) {
+                x8 = 0x86d7e8
+                x9 = 0x62000
+                d0 = [x9 + 0xbf0]
+                (d1, 2) = 3
+                w9 = (byte) [x8 + 0x28]
+                w10 = 0x1d
+                [x8 + 0x2c] = (byte) 0
+                (d3, 2) = 3
+                w9 ^= w10
+                v1.8b ^= v0.8b
+                v2.8b ^= v0.8b
+                [x8 + 0x28] = (byte) w9
+                w9 = (byte) [x8 + 0x29]
+                w10 = 0xdb
+                w9 ^= w10
+                stp d1, d2, [x8]
+                d2 = [x8 + 0x20]
+                [x8 + 0x29] = (byte) w9
+                w9 = (byte) [x8 + 0x2a]
+                w10 = 0xd9
+                v1.8b = v3.8b ^ v0.8b
+                v3.8b = v4.8b ^ v0.8b
+                v0.8b = v2.8b ^ v0.8b
+                w9 ^= w10
+                w10 = (byte) [x8 + 0x2b]
+                [x8 + 0x2a] = (byte) w9
+                w9 = 0xb5
+                w9 = w10 ^ w9
+                [x8 + 0x10] = (d1, 2)
+                [x8 + 0x20] = d0
+                [x8 + 0x2b] = (byte) w9
+            }
+            x0 = 0x86c9b8
+            x8 = x0 + 0xe30
+            [x0] + 8 = x8
+            0x750a04 (0x86c9c0, x1, x2, x3)
+        }
+    }
+    // CODE XREF from fcn.004489d4 @ 0x44a2b0(x)
+    x8 = 0x86c000
+    x0 = [x8 + 0x9b8]
+        x1 = 0x70d8d
+        0x4a58ec (x0, 0x70d8d, x2, x3) // try.11193.4489d4.to
+    w8 = (byte) [var_3b0h]
+    if (!(!w8)) {
+        w8 = (byte) [var_458h]
+        x9 = [var_460h]
+        x10 = x8 >> 1
+        v = w8 & 1
+        x9 = (eq)? x10 : x9
+        if (!(!x9)) {
+            x9 = [var_468h]
+            x10 = sp + 0x3b0
+            v = w8 & 1
+            x10 += 0xa9
+            x0 = (eq)? x10 : x9
+            try { // cleanup at 0x0044b11c
+                w1 = 1
+                0x4a58f4 (0x10077eb9, 0x1, x2, x3)
+        }
+            x9 = 0x86d278
+            w8 = (byte) [x9]
+            x9 = [x9 + 8]
+            x10 = x8 >> 1
+            v = w8 & 1
+            x9 = (eq)? x10 : x9
+            if (!(!x9)) {
+                x9 = 0x86d279
+                v = w8 & 1
+                x10 = [x9 0xf]
+                x0 = (eq)? x9 : x10
+                w1 = 1
+                0x4a58f4 (0x86d279, 0x1, x2, x3)
+            }
+            x9 = 0x86d290
+            w8 = (byte) [x9]
+            x9 = [x9 + 8]
+            x10 = x8 >> 1
+            v = w8 & 1
+            x9 = (eq)? x10 : x9
+            if (!(!x9)) {
+                x9 = 0x86d291
+                v = w8 & 1
+                x10 = [x9 0xf]
+                x0 = (eq)? x9 : x10
+                w1 = 0
+                0x4a58f4 (0x86d291, x1, x2, x3) // try.11194.4489d4.to
+            }
+        } cleanup { // try 0x00448a68..0x00448ae8
+        }
+        w8 = (byte) [var_3b0h]
+        if (!(!w8)) {
+            w8 = (byte) [var_3b0h]
+            if (!(!w8)) {
+                x19 = 0x86c9e8
+                x0 = x19 + 8
+                ldarb w8, [x0]
+                if (w8 == 0) {
+                    0x7508d4 (0x86c9f0, 0x70d8d, x2, x3)
+                    if (!(!w0)) {
+                        try { // cleanup at 0x0044ae9c
+                            0x44d810 (0x86c9f0, 0x70d8d, x2, x3) // try.11195.4489d4.to
+                        } cleanup { // try 0x00448b14..0x00448b18
+                            x19 = x0
+                            x0 = 0x86c9f0
+                        }
+                        x8 = 0x86d000
+                        w9 = (byte) [x8 + 0xb65]
+                        x8 = 0x86db18
+                        if (!(!w9)) {
+                            x9 = 0x6b000
+                            (d1, 2) = 3
+                            d0 = [x9 + 8]
+                            (d5, 2) = 3
+                            (d3, 2) = 3
+                            w10 = 0xa5
+                            v1.8b ^= v0.8b
+                            v2.8b ^= v0.8b
+                            w9 = (byte) [x8 + 0x48]
+                            v6.8b ^= v0.8b
+                            w11 = (byte) [x8 + 0x49]
+                            w12 = (byte) [x8 + 0x4a]
+                            v3.8b ^= v0.8b
+                            v4.8b ^= v0.8b
+                            w9 ^= w10
+                            stp d1, d2, [x8]
+                            v1.8b = v5.8b ^ v0.8b
+                            w10 = 0x2f    // '/'
+                            (d2, 2) = 3
+                            [x8 + 0x48] = (byte) w9
+                            w9 = w11 ^ w10
+                            w10 = (byte) [x8 + 0x4b]
+                            [x8 + 0x10] = (d3, 2)
+                            [x8 + 0x20] = (d1, 2)
+                            d1 = [x8 + 0x40]
+                            w11 = (byte) [x8 + 0x4c]
+                            [x8 + 0x49] = (byte) w9
+                            w9 = w12 ^ 0xffffff81
+                            v2.8b ^= v0.8b
+                            v3.8b = v5.8b ^ v0.8b
+                            v0.8b = v1.8b ^ v0.8b
+                            [x8 + 0x4a] = (byte) w9
+                            w9 = 0x89
+                            [x8 + 0x4d] = (byte) 0
+                            w9 = w10 ^ w9
+                            [x8 + 0x4b] = (byte) w9
+                            w9 = w11 ^ 0x3f
+                            [x8 + 0x30] = (d2, 2)
+                            [x8 + 0x40] = d0
+                            [x8 + 0x4c] = (byte) w9
+                        }
+                        goto loc_0x0044a624;
+                    }
+                }
+            } else {
+                x19 = 0x86ca00
+                x0 = x19 + 8
+                ldarb w8, [x0]
+                if (w8 == 0) {
+                    0x7508d4 (0x86ca08, 0x70d8d, x2, x3)
+                    if (!(!w0)) {
+                        try { // cleanup at 0x0044ae5c
+                            0x44db8c (0x86ca08, 0x70d8d, x2, x3) // try.11300.4489d4.to
+                        } cleanup { // try 0x0044a588..0x0044a58c
+                            x19 = x0
+                            x0 = 0x86ca08
+                        }
+                        x8 = 0x86d000
+                        w9 = (byte) [x8 + 0xac3]
+                        x8 = 0x86da78
+                        if (!(!w9)) {
+                            x9 = 0x6b000
+                            (d1, 2) = 3
+                            d0 = [x9 + 8]
+                            (d3, 2) = 3
+                            (d5, 2) = 3
+                            w10 = 0xa5
+                            v1.8b ^= v0.8b
+                            v2.8b ^= v0.8b
+                            w9 = (byte) [x8 + 0x48]
+                            v3.8b ^= v0.8b
+                            v4.8b ^= v0.8b
+                            w11 = (byte) [x8 + 0x4a]
+                            w9 ^= w10
+                            w10 = (byte) [x8 + 0x49]
+                            v6.8b ^= v0.8b
+                            stp d1, d2, [x8]
+                            v1.8b = v5.8b ^ v0.8b
+                            (d2, 2) = 3
+                            [x8 + 0x10] = (d3, 2)
+                            d4 = [x8 + 0x40]
+                            [x8 + 0x48] = (byte) w9
+                            w9 = 0x2f     // '/'
+                            w9 = w10 ^ w9
+                            [x8 + 0x20] = (d1, 2)
+                            v2.8b ^= v0.8b
+                            v3.8b = v5.8b ^ v0.8b
+                            v0.8b = v4.8b ^ v0.8b
+                            [x8 + 0x49] = (byte) w9
+                            w9 = w11 ^ 0xffffff81
+                            [x8 + 0x4a] = (byte) w9
+                            [x8 + 0x30] = (d2, 2)
+                            [x8 + 0x40] = d0
+                            [x8 + 0x4b] = (byte) 0
+                        }
+                        loc_0x0044a624:
+                        // CODE XREF from fcn.004489d4 @ 0x448bcc(x)
+                        x0 = x19
+                        [x0] + 8 = x8
+                        0x750a04 (0x86ca08, 0x70d8d, x2, x3)
+                    }
+                }
+            }
+            // CODE XREF from fcn.004489d4 @ 0x44a630(x)
+            x0 = [x19]
+            try { // cleanup at 0x0044b0ec
+                w1 = 0
+                0x4a58f4 (x0, x1, x2, x3) // try.11198.4489d4.to
+            x8 = 0x86ca20
+            ldarb w8, [x8]
+            if (w8 == 0) {
+                x0 = 0x86ca20
+                0x7508d4 (0x86ca20, x1, x2, x3)
+                if (!(!w0)) {
+                    try { // cleanup at 0x0044aedc
+                        0x44def8 (0x86ca20, x1, x2, x3) // try.11292.4489d4.to
+                    x19 = 0x86ca18
+                    x20 = x19 + 0x815
+                    x0 = x20
+                    0x44e0a8 (0x86d22d, x1, x2, x3)
+                    [x19] + 8 = x20
+                    x0 = x19
+                    0x750a04 (0x86ca20, x1, x2, x3)
+                }
+            }
+            // CODE XREF from fcn.004489d4 @ 0x44a2e8(x)
+            x8 = [var_448h]
+            x9 = [var_440h]
+            x10 = 0x86c000
+            x11 = sp + 0x3b0
+            x0 = [x10 + 0xa18]
+            x8 -= x9
+            x9 = -0x3333333333333334
+            x10 = x11 + 0x59
+            x8 = x8 >> 5
+            x9 |= 0xcccd
+            x2 = x8 * x9
+            w8 = (byte) [var_408h]
+            x9 = [var_418h]
+            v = w8 & 1
+            x1 = (eq)? x10 : x9
+            try { // cleanup at 0x0044b0e8
+                0x6f65c4 (x0, 0x10077e69, x2, x3) // try.11199.4489d4.to
+            } cleanup { // try 0x00448c8c..0x00448c90
+            }
+            w8 = (byte) [var_3b0h]
+            if (!(!w8)) {
+                x8 = 0x86ca38
+                ldarb w8, [x8]
+                if (w8 == 0) {
+                    x0 = 0x86ca38
+                    0x7508d4 (0x86ca38, 0x10077e69, x2, x3)
+                    if (!(!w0)) {
+                        try { // cleanup at 0x0044ae8c
+                            0x44e10c (0x86ca38, 0x10077e69, x2, x3) // try.11296.4489d4.to
+                        x19 = 0x86ca30
+                        x20 = x19 + 0xbbf
+                        x0 = x20
+                        0x44e348 (0x86d5ef, 0x10077e69, x2, x3)
+                        [x19] + 8 = x20
+                        x0 = x19
+                        0x750a04 (0x86ca38, 0x10077e69, x2, x3)
+                    }
+                }
+                // CODE XREF from fcn.004489d4 @ 0x44a420(x)
+                x8 = 0x86c000
+                x19 = [x8 + 0xa30]
+                try { // cleanup at 0x0044b0f0
+                    0x4a5400 (x0, 0x10077e69, x2, x3)
+                    s1 = s0
+                    s0 = -1.00000000
+                    x0 = x19
+                    w1 = 0
+                    0x46402c (x0, x1, x2, x3) // try.11200.4489d4.to
+                } cleanup { // try 0x00448cb0..0x00448cc8
+                }
+                if (w0 != 0) {
+                    x8 = 0x85ffc8
+                    x0 = [x8]
+                    if (!(!x0)) {
+                        try { // cleanup at 0x0044b11c
+                            0x54bb30 (x0, x1, x2, x3) // try.11201.4489d4.to
+                    }
+                    } // end try
+                    x8 = 0x86c000
+                    [x8 + 0xa48] = 0
+                    try { // cleanup at 0x0044b0c4
+                        x8 = x29 - 0xd0
+                        0x42cd48 (x0, x1, x2, x3) // try.11202.4489d4.to
+                    } cleanup { // try 0x00448ce8..0x00448cf0
+                    }
+                    x8 = 0x86d000
+                    w8 = (byte) [x8 + 0x278]
+                    if (w8 != 0) {
+                        x8 = 0x86d000
+                        x0 = [x8 + 0x288]
+                        0x76ac1c (x0, x1, x2, x3)
+                    }
+                    q0 = [x29 -0xd0]
+                    x8 = [x29 -0xc0]
+                    x9 = 0x86d278
+                    [x9] = q0
+                    [x9 + 0x10] = x8
+                }
+            }
+            x8 = 0x86ca58
+            ldarb w8, [x8]
+            if (w8 == 0) {
+                x0 = 0x86ca58
+                0x7508d4 (0x86ca58, 0x10077e69, x2, x3)
+                if (!(!w0)) {
+                    try { // cleanup at 0x0044aecc
+                        0x44e3bc (0x86ca58, 0x10077e69, x2, x3) // try.11293.4489d4.to
+                    x19 = 0x86ca50
+                    x20 = x19 + 0xaba
+                    x0 = x20
+                    0x44e5e8 (0x86d50a, 0x10077e69, x2, x3)
+                    [x19] + 8 = x20
+                    x0 = x19
+                    0x750a04 (0x86ca58, 0x10077e69, x2, x3)
+                }
+            }
+            // CODE XREF from fcn.004489d4 @ 0x44a320(x)
+            x8 = 0x86c000
+            x19 = [x8 + 0xa50]
+            try { // cleanup at 0x0044b0f8
+                0x4a5400 (x0, 0x10077e69, x2, x3)
+                s1 = s0
+                s0 = -1.00000000
+                x0 = x19
+                w1 = 0
+                0x46402c (x0, x1, x2, x3) // try.11203.4489d4.to
+            } cleanup { // try 0x00448d38..0x00448d50
+            }
+            if (w0 != 0) {
+                try { // cleanup at 0x0044b11c
+                    x8 = sp + 0x330
+                    0x42cfdc (x0, x1, x2, x3) // try.11204.4489d4.to
+                x8 = 0x85ffc8
+                x0 = [x8]
+                if (!(!x0)) {
+                    try { // cleanup at 0x0044b0b4
+                        0x54bb30 (x0, x1, x2, x3) // try.11205.4489d4.to
+                }
+                } cleanup { // try 0x00448d6c..0x00448d70
+                    x19 = x0
+                    x0 = sp + 0x330
+                    0x291690 (0x10078330, x1, x2, x3)
+                }
+                x19 = 0x86c9a0
+                x0 = 0x86dc78
+                x1 = sp + 0x330
+                [x19 + 0xa8] = 0
+                0x42d304 (0x86dc78, 0x10077d90, x2, x3)
+                x8 = 0x83c000
+                w9 = -1
+                w10 = (byte) [x19 + 0x8d8]
+                [x8 + 0x588] = w9
+                w8 = 1
+                [x19] = w8
+                if (w10 == 0) {
+                    x8 = 0x86d000
+                    [x8 + 0x278] = (half) 0
+                    x8 = 0x86d000
+                    w9 = (byte) [x8 + 0x290]
+                    if (w9 != 0) {
+                        goto loc_0x00448dbc;
+                    } else {
+                        goto loc_0x00448f98;
+                    }
+                } else {
+                    x8 = 0x86d280
+                    x9 = [x8 + 8]
+                    [x9] = (byte) 0
+                    [x8] = 0
+                    x8 = 0x86d000
+                    w9 = (byte) [x8 + 0x290]
+                    if (w9 == 0) {
+                        loc_0x00448f98:
+                        [x8 + 0x290] = (half) 0
+                        x20 = [var_398h]
+                        if (!(!x20)) {
+                            goto loc_0x00448fa4;
+                        } else {
+                            goto loc_0x00448dd8;
+                        }
+                    } else {
+                        loc_0x00448dbc:
+                        x8 = 0x86d298
+                        x9 = [x8 + 8]
+                        [x9] = (byte) 0
+                        [x8] = 0
+                        x20 = [var_398h]
+                        if (!(x20)) {
+                            loc_0x00448dd8:
+                            w8 = (byte) [var_378h]
+                            if (w8 == 0) {
+                                goto loc_0x00448de0;
+                            } else {
+                                goto loc_0x00448fdc;
+                            }
+                        } else {
+                            loc_0x00448fa4:
+                            x19 = [var_3a0h]
+                            x0 = x20
+                            v = x19 - x20
+                            if (x19 != x20) {
+                                do {
+                                    x19 -= 0xa0
+                                    x0 = x19
+                                    0x29175c (0xffffffffffffff60, 0x10077d90, x2, x3)
+                                    v = x19 - x20
+                                } while (x19 - x20);
+                                x0 = [var_398h]
+                            }
+                            [var_3a0h] = x20
+                            0x76ac1c (x0, 0x10077d90, x2, x3)
+                            w8 = (byte) [var_378h]
+                            if (w8 != 0) {
+                                loc_0x00448fdc:
+                                x0 = [var_388h]
+                                0x76ac1c (x0, 0x10077d90, x2, x3)
+                                w8 = (byte) [var_360h]
+                                if (w8 != 0) {
+                                    goto loc_0x00448fec;
+                                } else {
+                                    goto loc_0x00448de8;
+                                }
+                            } else {
+                                loc_0x00448de0:
+                                w8 = (byte) [var_360h]
+                                if (w8 == 0) {
+                                    loc_0x00448de8:
+                                    w8 = (byte) [var_348h]
+                                    if (w8 == 0) {
+                                        goto loc_0x00448df0;
+                                    } else {
+                                        goto loc_0x00448ffc;
+                                    }
+                                } else {
+                                    loc_0x00448fec:
+                                    x0 = [var_370h]
+                                    0x76ac1c (x0, 0x10077d90, x2, x3)
+                                    w8 = (byte) [var_348h]
+                                    if (w8 != 0) {
+                                        loc_0x00448ffc:
+                                        x0 = [var_358h]
+                                        0x76ac1c (x0, 0x10077d90, x2, x3)
+                                        w8 = (byte) [var_330h]
+                                        if (w8 == 0) {
+                                        } else {
+                                            goto loc_0x00448df8;
+                                        }
+                                    } else {
+                                        loc_0x00448df0:
+                                        w8 = (byte) [var_330h]
+                                        if (w8 != 0) {
+                                            loc_0x00448df8:
+                                            x0 = [var_340h]
+                                            0x76ac1c (x0, 0x10077d90, x2, x3)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // CODE XREF from fcn.004489d4 @ 0x44900c(x)
+            x8 = 0x86ca70
+            ldarb w8, [x8]
+            if (w8 == 0) {
+                x0 = 0x86ca70
+                0x7508d4 (0x86ca70, x1, x2, x3)
+                if (!(!w0)) {
+                    try { // cleanup at 0x0044aebc
+                        0x44e640 (0x86ca70, x1, x2, x3) // try.11294.4489d4.to
+                    x19 = 0x86ca68
+                    x20 = x19 + 0x9ee
+                    x0 = x20
+                    0x44e860 (0x86d456, x1, x2, x3)
+                    [x19] + 8 = x20
+                    x0 = x19
+                    0x750a04 (0x86ca70, x1, x2, x3)
+                }
+            }
+            // CODE XREF from fcn.004489d4 @ 0x44a358(x)
+            x8 = 0x86c000
+            x19 = [x8 + 0xa68]
+            try { // cleanup at 0x0044b0f4
+                0x4a5400 (x0, x1, x2, x3)
+                s1 = s0
+                s0 = -1.00000000
+                x0 = x19
+                w1 = 0
+                0x46402c (x0, x1, x2, x3) // try.11206.4489d4.to
+            } cleanup { // try 0x00448e18..0x00448e30
+            }
+            if (w0 != 0) {
+                try { // cleanup at 0x0044b11c
+                    0x42d0e0 (x0, x1, x2, x3) // try.11207.4489d4.to
+                x8 = 0x86ca88
+                x19 = 0x86ca80
+                ldarb w8, [x8]
+                if (w8 == 0) {
+                    x0 = 0x86ca88
+                    0x7508d4 (0x86ca88, x1, x2, x3)
+                    if (!(!w0)) {
+                        try { // cleanup at 0x0044ae7c
+                            0x44e8bc (0x86ca88, x1, x2, x3) // try.11297.4489d4.to
+                        } cleanup { // try 0x0044a434..0x0044a438
+                            x19 = x0
+                            x0 = 0x86ca88
+                        }
+                        x8 = 0x86d000
+                        w9 = (byte) [x8 + 0xc70]
+                        x8 = 0x86dc18
+                        if (!(!w9)) {
+                            x9 = 0x6a000
+                            (d1, 2) = 3
+                            d0 = [x9 + 0xf70]
+                            (d3, 2) = 3
+                            (d5, 2) = 3
+                            [x8 + 0x58] = (byte) 0
+                            v1.8b ^= v0.8b
+                            v2.8b ^= v0.8b
+                            v3.8b ^= v0.8b
+                            v4.8b ^= v0.8b
+                            v6.8b ^= v0.8b
+                            stp d1, d2, [x8]
+                            v1.8b = v5.8b ^ v0.8b
+                            (d2, 2) = 3
+                            [x8 + 0x10] = (d3, 2)
+                            [x8 + 0x20] = (d1, 2)
+                            v4.8b = v5.8b ^ v0.8b
+                            (d3, 2) = 3
+                            v2.8b ^= v0.8b
+                            v1.8b = v3.8b ^ v0.8b
+                            d3 = [x8 + 0x50]
+                            v5.8b ^= v0.8b
+                            [x8 + 0x30] = (d2, 2)
+                            v0.8b = v3.8b ^ v0.8b
+                            [x8 + 0x40] = (d1, 2)
+                            [x8 + 0x50] = d0
+                        }
+                        x0 = x19
+                        [x0] + 8 = x8
+                        0x750a04 (0x86ca88, x1, x2, x3)
+                    }
+                }
+                // CODE XREF from fcn.004489d4 @ 0x44a4c0(x)
+                x1 = [x19]
+                try { // cleanup at 0x0044b0d0
+                    x0 = x19 + 0x810
+                    0x72620c (0x86d290, x1, x2, x3) // try.11208.4489d4.to
+            }
+                goto loc_0x00448e5c;
+        } else {
+            w8 = (byte) [var_3b0h]
+            if (!(!w8)) {
+                x8 = 0x86caa0
+                ldarb w8, [x8]
+                if (w8 == 0) {
+                    loc_0x0044a4e0:
+                    } catch (...) { // try 0x0044a4d8..0x0044a4e0
+                        0x21d628 (x0, x1, x2, x3) // try.11208.4489d4.cleanup
+                    }
+                    x0 = 0x86caa0
+                    0x7508d4 (0x86caa0, x1, x2, x3)
+                    if (!(!w0)) {
+                        try { // cleanup at 0x0044ae6c
+                            0x44ec9c (0x86caa0, x1, x2, x3) // try.11299.4489d4.to
+                        } cleanup { // try 0x0044a4f0..0x0044a4f4
+                            x19 = x0
+                            x0 = 0x86caa0
+                        }
+                        x8 = 0x86d000
+                        w9 = (byte) [x8 + 0x9ea]
+                        x8 = 0x86d9b0
+                        if (!(!w9)) {
+                            x9 = 0x64000
+                            (d1, 2) = 3
+                            d0 = [x9 + 0x230]
+                            (d3, 2) = 3
+                            (d5, 2) = 3
+                            w9 = (byte) [x8 + 0x38]
+                            v1.8b ^= v0.8b
+                            v2.8b ^= v0.8b
+                            w10 = (byte) [x8 + 0x39]
+                            v3.8b ^= v0.8b
+                            v4.8b ^= v0.8b
+                            w9 ^= 0xfffffff3
+                            [x8 + 0x38] = (byte) w9
+                            w9 = 0xdb
+                            stp d1, d2, [x8]
+                            d2 = [x8 + 0x30]
+                            v1.8b = v5.8b ^ v0.8b
+                            v5.8b = v6.8b ^ v0.8b
+                            w9 = w10 ^ w9
+                            [x8 + 0x10] = (d3, 2)
+                            v0.8b = v2.8b ^ v0.8b
+                            [x8 + 0x39] = (byte) w9
+                            [x8 + 0x3a] = (byte) 0
+                            [x8 + 0x20] = (d1, 2)
+                            [x8 + 0x30] = d0
+                        }
+                        x0 = 0x86ca98
+                        [x0] + 8 = x8
+                        0x750a04 (0x86caa0, x1, x2, x3)
+                    }
+                }
+                // CODE XREF from fcn.004489d4 @ 0x44a57c(x)
+                x8 = 0x86c000
+                x0 = [x8 + 0xa98]
+                try { // cleanup at 0x0044b0c8
+                    w1 = 0
+                    0x4a58f4 (x0, x1, x2, x3) // try.11197.4489d4.to
+                } cleanup { // try 0x00448c14..0x00448c1c
+                    goto loc_0x00448e5c;
+                }
+            } else {
+                x8 = 0x86c000
+                w8 = (byte) [x8 + 0x9a0]
+                if (w8 != 0) {
+                    x8 = 0x86cba8
+                    ldarb w8, [x8]
+                    if (w8 == 0) {
+                        x0 = 0x86cba8
+                        0x7508d4 (0x86cba8, 0x70d8d, x2, x3)
+                        if (!(!w0)) {
+                            try { // cleanup at 0x0044ae3c
+                                0x450118 (0x86cba8, 0x70d8d, x2, x3) // try.11301.4489d4.to
+                            x19 = 0x86cba0
+                            x20 = x19 + 0xa28
+                            x0 = x20
+                            0x45034c (0x86d5c8, 0x70d8d, x2, x3)
+                            [x19] + 8 = x20
+                            x0 = x19
+                            0x750a04 (0x86cba8, 0x70d8d, x2, x3)
+                        }
+                    }
+                    // CODE XREF from fcn.004489d4 @ 0x44a668(x)
+                    x8 = 0x86c000
+                    x19 = [x8 + 0xba0]
+                    try { // cleanup at 0x0044b0b0
+                        0x4a5400 (x0, 0x70d8d, x2, x3)
+                        s1 = s0
+                        s0 = -1.00000000
+                        x0 = x19
+                        w1 = 0
+                        0x46402c (x0, x1, x2, x3) // try.11209.4489d4.to
+                    } cleanup { // try 0x00449034..0x0044904c
+                    }
+                    if (w0 != 0) {
+                        x8 = 0x85ffc8
+                        x0 = [x8]
+                        if (!(!x0)) {
+                            try { // cleanup at 0x0044b11c
+                                0x54bb30 (x0, x1, x2, x3) // try.11210.4489d4.to
+                        }
+                        } // end try
+                        x8 = 0x86c9a1
+                        w9 = 1
+                        [x8 0xa7] = 0
+                        [x8] = (byte) w9
+                        goto loc_0x00449290;
+                    } else {
+                        x8 = 0x86c000
+                        w8 = (byte) [x8 + 0x9a1]
+                        v = w8 - 1
+                        if (!(w8 - 1)) {
+                            loc_0x00449290:
+                            // CODE XREF from fcn.004489d4 @ 0x449078(x)
+                            x8 = 0x86cbc0
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86cbc0
+                                0x7508d4 (0x86cbc0, x1, x2, x3)
+                                if (!(!w0)) {
+                                    try { // cleanup at 0x0044ae0c
+                                        0x4503b0 (0x86cbc0, x1, x2, x3) // try.11304.4489d4.to
+                                    } cleanup { // try 0x0044a7ac..0x0044a7b0
+                                        x19 = x0
+                                        x0 = 0x86cbc0
+                                    }
+                                    x8 = 0x86d000
+                                    w9 = (byte) [x8 + 0xa2b]
+                                    x8 = 0x86d9f0
+                                    if (!(!w9)) {
+                                        x9 = 0x66000
+                                        (d3, 2) = 3
+                                        d0 = [x9 + 0x7d0]
+                                        (d1, 2) = 3
+                                        (d5, 2) = 3
+                                        w10 = 0x9d
+                                        v3.8b ^= v0.8b
+                                        v4.8b ^= v0.8b
+                                        w9 = (byte) [x8 + 0x38]
+                                        v1.8b ^= v0.8b
+                                        v2.8b ^= v0.8b
+                                        w11 = (byte) [x8 + 0x39]
+                                        w9 ^= w10
+                                        w10 = (byte) [x8 + 0x3a]
+                                        [x8 + 0x3b] = (byte) 0
+                                        [x8 + 0x10] = (d3, 2)
+                                        d3 = [x8 + 0x30]
+                                        stp d1, d2, [x8]
+                                        v1.8b = v5.8b ^ v0.8b
+                                        v2.8b = v6.8b ^ v0.8b
+                                        v0.8b = v3.8b ^ v0.8b
+                                        [x8 + 0x38] = (byte) w9
+                                        w9 = w11 ^ 0x3f
+                                        [x8 + 0x39] = (byte) w9
+                                        w9 = 0x95
+                                        w9 = w10 ^ w9
+                                        [x8 + 0x20] = (d1, 2)
+                                        [x8 + 0x30] = d0
+                                        [x8 + 0x3a] = (byte) w9
+                                    }
+                                    x0 = 0x86cbb8
+                                    [x0] + 8 = x8
+                                    0x750a04 (0x86cbc0, x1, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44a848(x)
+                            x8 = 0x86c000
+                            x0 = [x8 + 0xbb8]
+                            try { // cleanup at 0x0044b07c
+                                w1 = 0
+                                0x4a58f4 (x0, x1, x2, x3) // try.11217.4489d4.to
+                            x8 = 0x86cbd8
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86cbd8
+                                0x7508d4 (0x86cbd8, x1, x2, x3)
+                                if (!(!w0)) {
+                                    try { // cleanup at 0x0044adfc
+                                        0x45069c (0x86cbd8, x1, x2, x3) // try.11305.4489d4.to
+                                    } cleanup { // try 0x0044a85c..0x0044a860
+                                        x19 = x0
+                                        x0 = 0x86cbd8
+                                    }
+                                    x8 = 0x86d000
+                                    w8 = (byte) [x8 + 0x7e3]
+                                    if (!(!w8)) {
+                                        x8 = 0x86d7b8
+                                        x9 = 0x65000
+                                        d0 = [x9 + 0x918]
+                                        (d1, 2) = 3
+                                        (d3, 2) = 3
+                                        w9 = (byte) [x8 + 0x28]
+                                        d5 = [x8 + 0x20]
+                                        w10 = 0xc5
+                                        [x8 + 0x2b] = (byte) 0
+                                        w9 ^= w10
+                                        v1.8b ^= v0.8b
+                                        v2.8b ^= v0.8b
+                                        v3.8b ^= v0.8b
+                                        v4.8b ^= v0.8b
+                                        v0.8b = v5.8b ^ v0.8b
+                                        w10 = (byte) [x8 + 0x29]
+                                        [x8 + 0x28] = (byte) w9
+                                        w9 = (byte) [x8 + 0x2a]
+                                        stp d1, d2, [x8]
+                                        w10 ^= 0xffffff81
+                                        w9 ^= 0xffffff9f
+                                        [x8 + 0x10] = (d3, 2)
+                                        [x8 + 0x20] = d0
+                                        [x8 + 0x29] = (byte) w10
+                                        [x8 + 0x2a] = (byte) w9
+                                    }
+                                    x0 = 0x86cbd0
+                                    x8 = x0 + 0xbe8
+                                    [x0] + 8 = x8
+                                    0x750a04 (0x86cbd8, x1, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44a8e8(x)
+                            x8 = 0x86c000
+                            x19 = [x8 + 0xbd0]
+                            try { // cleanup at 0x0044b0a0
+                                0x4a5400 (x0, x1, x2, x3)
+                                s1 = s0
+                                s0 = -1.00000000
+                                x0 = x19
+                                w1 = 0
+                                0x46402c (x0, x1, x2, x3) // try.11218.4489d4.to
+                            } cleanup { // try 0x004492c8..0x004492e0
+                            }
+                            if (w0 != 0) {
+                                x8 = 0x86c000
+                                [x8 + 0x9a0] = (half) 0
+                                goto loc_0x00448e5c;
+                            } else {
+                                try { // cleanup at 0x0044b078
+                                    0x44b254 (x0, x1, x2, x3)
+                                    0x44b14c (x0, x1, x2, x3) // try.11219.4489d4.to
+                                } cleanup { // try 0x004492f0..0x004492f8
+                                }
+                                if (w0 != 0) {
+                                    x8 = 0x86c000
+                                    [x8 + 0x9a1] = (byte) 0
+                                }
+                                goto loc_0x00449304;
+                            }
+                        } else {
+                            loc_0x00449304:
+                            x8 = 0x86cc08
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86cc08
+                                0x7508d4 (0x86cc08, x1, x2, x3)
+                                if (!(!w0)) {
+                                    try { // cleanup at 0x0044adec
+                                        0x450b5c (0x86cc08, x1, x2, x3) // try.11306.4489d4.to
+                                    x19 = 0x86cc00
+                                    x20 = x19 + 0x7ac
+                                    x0 = x20
+                                    0x450d54 (0x86d3ac, x1, x2, x3)
+                                    [x19] + 8 = x20
+                                    x0 = x19
+                                    0x750a04 (0x86cc08, x1, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44a920(x)
+                            x8 = 0x86c000
+                            x0 = [x8 + 0xc00]
+                                x1 = 0x86dcd8
+                                0x6f7f9c (x0, 0x86dcd8, x2, x3) // try.11220.4489d4.to
+                            x8 = 0x86cc98
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86cc98
+                                0x7508d4 (0x86cc98, 0x86dcd8, x2, x3)
+                                if (!(!w0)) {
+                                    try { // cleanup at 0x0044ae4c
+                                        0x451568 (0x86cc98, 0x86dcd8, x2, x3)
+                                        x0 = 0x86d1f3
+                                        0x1d7fac (0x86d1f3, 0x86dcd8, x2, x3) // try.11307.4489d4.to
+                                    x8 = 0x86cc90
+                                    [x8] + 8 = x0
+                                    x0 = x8
+                                    0x750a04 (0x86cc98, 0x86dcd8, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44a958(x)
+                            x8 = 0x86c000
+                            x0 = [x8 + 0xc90]
+                                x1 = 0x86dc90
+                                0x44b36c (x0, 0x86dc90, x2, x3) // try.11221.4489d4.to
+                            x8 = 0x86ccb0
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86ccb0
+                                0x7508d4 (0x86ccb0, 0x86dc90, x2, x3)
+                                if (!(!w0)) {
+                                    try { // cleanup at 0x0044addc
+                                        0x451648 (0x86ccb0, 0x86dc90, x2, x3) // try.11308.4489d4.to
+                                    } cleanup { // try 0x0044a96c..0x0044a970
+                                        x19 = x0
+                                        x0 = 0x86ccb0
+                                    }
+                                    x8 = 0x86d000
+                                    w8 = (byte) [x8 + 0x8e3]
+                                    if (!(!w8)) {
+                                        x8 = 0x86d8b0
+                                        x10 = 0x64000
+                                        x9 = x8 + 0x30
+                                        d1 = [x10 + 0x88]
+                                        w10 = (byte) [x8 + 0x32]
+                                        ld1 (v0.b)[0], [x9]
+                                        x9 = x8 + 0x31
+                                        q4 = [x8 + 0x20]
+                                        [x8 + 0x33] = (byte) 0
+                                        ld1 (v0.b)[4], [x9]
+                                        x9 = 0x5d000
+                                        q2 = [x9 + 0xc90]
+                                        w9 = w10 ^ 0xffffffe7
+                                        [x8 + 0x32] = (byte) w9
+                                        v0.8b ^= v1.8b
+                                        (q1, 2) = 3
+                                        w10 = v0.s[1]
+                                        v1.16b ^= v2.16b
+                                        v3.16b ^= v2.16b
+                                        w9 = s0
+                                        v0.16b = v4.16b ^ v2.16b
+                                        stp q1, q3, [x8]
+                                        [x8 + 0x30] = (byte) w9
+                                        [x8 + 0x20] = q0
+                                        [x8 + 0x31] = (byte) w10
+                                    }
+                                    x0 = 0x86cca8
+                                    x8 = x0 + 0xc08
+                                    [x0] + 8 = x8
+                                    0x750a04 (0x86ccb0, 0x86dc90, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44a9f8(x)
+                            x8 = 0x86c000
+                            x0 = [x8 + 0xca8]
+                                x1 = 0x86dca8
+                                0x44b36c (x0, 0x86dca8, x2, x3) // try.11222.4489d4.to
+                            x8 = 0x86ccc8
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86ccc8
+                                0x7508d4 (0x86ccc8, 0x86dca8, x2, x3)
+                                if (!(!w0)) {
+                                    try { // cleanup at 0x0044adcc
+                                        0x4518f4 (0x86ccc8, 0x86dca8, x2, x3) // try.11309.4489d4.to
+                                    } cleanup { // try 0x0044aa0c..0x0044aa10
+                                        x19 = x0
+                                        x0 = 0x86ccc8
+                                    }
+                                    x8 = 0x86d000
+                                    w9 = (byte) [x8 + 0xbb5]
+                                    x8 = 0x86db68
+                                    if (!(!w9)) {
+                                        x9 = 0x64000
+                                        (d1, 2) = 3
+                                        d0 = [x9 + 0x90]
+                                        (d5, 2) = 3
+                                        (d3, 2) = 3
+                                        w10 = 0x2b    // '+'
+                                        v1.8b ^= v0.8b
+                                        v2.8b ^= v0.8b
+                                        w9 = (byte) [x8 + 0x48]
+                                        v6.8b ^= v0.8b
+                                        w11 = (byte) [x8 + 0x49]
+                                        w12 = (byte) [x8 + 0x4a]
+                                        v3.8b ^= v0.8b
+                                        v4.8b ^= v0.8b
+                                        w9 ^= w10
+                                        stp d1, d2, [x8]
+                                        v1.8b = v5.8b ^ v0.8b
+                                        w10 = 0x97
+                                        (d2, 2) = 3
+                                        [x8 + 0x48] = (byte) w9
+                                        w9 = w11 ^ w10
+                                        [x8 + 0x10] = (d3, 2)
+                                        w10 = (byte) [x8 + 0x4b]
+                                        [x8 + 0x20] = (d1, 2)
+                                        d1 = [x8 + 0x40]
+                                        [x8 + 0x49] = (byte) w9
+                                        w9 = w12 ^ 0xffffffbf
+                                        v2.8b ^= v0.8b
+                                        v3.8b = v5.8b ^ v0.8b
+                                        v0.8b = v1.8b ^ v0.8b
+                                        [x8 + 0x4a] = (byte) w9
+                                        w9 = (byte) [x8 + 0x4c]
+                                        w10 ^= 0xffffff8f
+                                        [x8 + 0x4d] = (byte) 0
+                                        [x8 + 0x4b] = (byte) w10
+                                        w9 ^= 0xbbbbbbbb
+                                        [x8 + 0x30] = (d2, 2)
+                                        [x8 + 0x40] = d0
+                                        [x8 + 0x4c] = (byte) w9
+                                    }
+                                    x0 = 0x86ccc0
+                                    [x0] + 8 = x8
+                                    0x750a04 (0x86ccc8, 0x86dca8, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44aad0(x)
+                            x8 = 0x86c000
+                            x0 = [x8 + 0xcc0]
+                                x1 = 0x86dcc0
+                                0x44b36c (x0, 0x86dcc0, x2, x3) // try.11223.4489d4.to
+                            x8 = 0x86cce0
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86cce0
+                                0x7508d4 (0x86cce0, 0x86dcc0, x2, x3)
+                                if (!(!w0)) {
+                                    0x451c70 (0x86cce0, 0x86dcc0, x2, x3)
+                                    x8 = 0x86e000
+                                    w9 = (byte) [x8 + 0x1e9]
+                                    x8 = 0x86e0a0
+                                    if (!(!w9)) {
+                                        x9 = 0x5f000
+                                        (q1, 2) = 3
+                                        q0 = [x9 + 0xc20]
+                                        (q3, 2) = 3
+                                        (q5, 2) = 3
+                                        x9 = 0x67000
+                                        v1.16b ^= v0.16b
+                                        v2.16b ^= v0.16b
+                                        w10 = 0xcd
+                                        v3.16b ^= v0.16b
+                                        v4.16b ^= v0.16b
+                                        [x8 + 0x149] = (byte) 0
+                                        v6.16b ^= v0.16b
+                                        stp q1, q2, [x8]
+                                        v1.16b = v5.16b ^ v0.16b
+                                        (q2, 2) = 3
+                                        [x8 + 0x20] = (q3, 2)
+                                        [x8 + 0x40] = (q1, 2)
+                                        v4.16b = v5.16b ^ v0.16b
+                                        (q3, 2) = 3
+                                        v2.16b ^= v0.16b
+                                        v1.16b = v3.16b ^ v0.16b
+                                        (q3, 2) = 3
+                                        v5.16b ^= v0.16b
+                                        [x8 + 0x60] = (q2, 2)
+                                        v2.16b = v3.16b ^ v0.16b
+                                        v4.16b = v6.16b ^ v0.16b
+                                        (q3, 2) = 3
+                                        [x8 + 0x80] = (q1, 2)
+                                        [x8 + 0xa0] = (q2, 2)
+                                        v1.16b = v3.16b ^ v0.16b
+                                        v5.16b = v6.16b ^ v0.16b
+                                        (q3, 2) = 3
+                                        [x8 + 0xc0] = (q1, 2)
+                                        (q1, 2) = 3
+                                        v2.16b = v3.16b ^ v0.16b
+                                        v3.16b = v6.16b ^ v0.16b
+                                        d5 = [x8 + 0x140]
+                                        d6 = [x9 + 0x908]
+                                        w9 = (byte) [x8 + 0x148]
+                                        v1.16b ^= v0.16b
+                                        [x8 + 0xe0] = (q2, 2)
+                                        v3.16b = v4.16b ^ v0.16b
+                                        w9 ^= w10
+                                        (q2, 2) = 3
+                                        [x8 + 0x148] = (byte) w9
+                                        [x8 + 0x100] = (q1, 2)
+                                        v1.8b = v5.8b ^ v6.8b
+                                        v2.16b ^= v0.16b
+                                        v0.16b = v4.16b ^ v0.16b
+                                        [x8 + 0x140] = d1
+                                        [x8 + 0x120] = (q2, 2)
+                                    }
+                                    x0 = 0x86ccd8
+                                    [x0] + 8 = x8
+                                    0x750a04 (0x86cce0, 0x86dcc0, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44abdc(x)
+                            x8 = 0x86c000
+                            x0 = [x8 + 0xcd8]
+                            try { // cleanup at 0x0044b064
+                                w1 = 0
+                                0x4a58f4 (x0, x1, x2, x3) // try.11224.4489d4.to
+                            x19 = 0x86dce0
+                            (x8, 2) = 3
+                            v = x8 - x9
+                            if (x8 != x9) {
+                                try { // cleanup at 0x0044b0a8
+                                    0x44b9b8 (x0, x1, x2, x3) // try.11225.4489d4.to
+                                } cleanup { // try 0x004493c8..0x004493cc
+                                }
+                            } else {
+                                try { // cleanup at 0x0044afe0
+                                    0x44b91c (x0, x1, x2, x3) // try.11242.4489d4.to
+                            }
+                            } cleanup { // try 0x004499dc..0x004499e0
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x4493cc(x)
+                            x20 = x0
+                            try { // cleanup at 0x0044b0a8
+                                0x4a5400 (x0, x1, x2, x3)
+                                s1 = s0
+                                s0 = -1.00000000
+                                x0 = x20
+                                w1 = 0
+                                0x46402c (x0, x1, x2, x3) // try.11243.4489d4.to
+                            } // end try
+                            if (w0 != 0) {
+                                x8 = 0x85ffc8
+                                x0 = [x8]
+                                if (!(!x0)) {
+                                    try { // cleanup at 0x0044b11c
+                                        0x54bb30 (x0, x1, x2, x3) // try.11244.4489d4.to
+                                }
+                                } // end try
+                                x8 = 0x86c9a2
+                                w9 = 1
+                                [x8 0xa6] = 0
+                                [x8] = (byte) w9
+                                goto loc_0x00449a3c;
+                            } else {
+                                x8 = 0x86c000
+                                w8 = (byte) [x8 + 0x9a2]
+                                v = w8 - 1
+                                if (!(w8 - 1)) {
+                                    loc_0x00449a3c:
+                                    // CODE XREF from fcn.004489d4 @ 0x449a28(x)
+                                    0x44babc (x0, x1, x2, x3) // try.11245.4489d4.from
+                                    try { // cleanup at 0x0044b02c
+                                        w1 = 0
+                                        0x4a58f4 (x0, x1, x2, x3) // try.11246.4489d4.from
+                                        } cleanup { // try 0x00449a40..0x00449a48
+                                    }
+                                    try { // cleanup at 0x0044b090
+                                        0x44bbe0 (x0, x1, x2, x3)
+                                        0x44b14c (x0, x1, x2, x3) // try.11246.4489d4.to
+                                    } cleanup { // try 0x00449a48..0x00449a50
+                                    }
+                                    if (w0 != 0) {
+                                        try { // cleanup at 0x0044afdc
+                                            x1 = 0x86dc78
+                                            x0 = sp + 0x110
+                                            0x42a024 (0x10077b70, 0x86dc78, x2, x3) // try.11248.4489d4.from
+                                            } cleanup { // try 0x00449a54..0x00449a64
+                                        }
+                                        try { // cleanup at 0x0044afcc
+                                            x8 = x29 - 0xd0
+                                            x0 = sp + 0x110
+                                            0x42c4f0 (0x10077b70, 0x86dc78, x2, x3) // try.11248.4489d4.to
+                                        } cleanup { // try 0x00449a64..0x00449a70
+                                            x19 = x0
+                                            x0 = sp + 0x110
+                                            0x291690 (0x10078110, x1, x2, x3)
+                                        }
+                                        x8 = 0x86d000
+                                        w8 = (byte) [x8 + 0x278]
+                                        if (w8 != 0) {
+                                            x8 = 0x86d000
+                                            x0 = [x8 + 0x288]
+                                            0x76ac1c (x0, 0x86dc78, x2, x3)
+                                        }
+                                        q0 = [x29 -0xd0]
+                                        x8 = [x29 -0xc0]
+                                        x20 = 0x86d278
+                                        x0 = sp + 0x110
+                                        sturh 0, [x29, -0xd0]
+                                        [x20] = q0
+                                        [x20 + 0x10] = x8
+                                        0x291690 (0x10077b70, 0x86dc78, x2, x3)
+                                        w8 = (byte) [x20]
+                                        x9 = [x20 + 8]
+                                        x10 = x8 >> 1
+                                        v = w8 & 1
+                                        x8 = (eq)? x10 : x9
+                                        if (!(x8)) {
+                                            x8 = 0x86c000
+                                            [x8 + 0x9a2] = (byte) 0
+                                        }
+                                    }
+                                    try { // cleanup at 0x0044b08c
+                                        0x44bc7c (x0, x1, x2, x3)
+                                        0x44b14c (x0, x1, x2, x3) // try.11249.4489d4.to
+                                    } cleanup { // try 0x00449acc..0x00449ad4
+                                    }
+                                    if (w0 != 0) {
+                                        x8 = 0x86c000
+                                        [x8 + 0x9a2] = (byte) 0
+                                    }
+                                }
+                            }
+                            x8 = 0x86cd70
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86cd70
+                                0x7508d4 (0x86cd70, x1, x2, x3)
+                                if (!(!w0)) {
+                                    0x4528ec (0x86cd70, x1, x2, x3) // try.11310.4489d4.from
+                                        x0 = 0x86d160
+                                        0x452970 (0x86d160, x1, x2, x3) // try.11310.4489d4.to
+                                    x8 = 0x86cd68
+                                    [x8] + 8 = x0
+                                    x0 = x8
+                                    0x750a04 (0x86cd70, x1, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44ac14(x)
+                            x8 = 0x86c000
+                            x0 = [x8 + 0xd68]
+                                x1 = 0x6d10f
+                                0x4a58ec (x0, 0x6d10f, x2, x3) // try.11250.4489d4.to
+                            } cleanup { // try 0x00449af8..0x00449b04
+                            }
+                            x26 = -0x3333333333333334
+                            x20 = 0
+                            w27 = 0x38    // '8'
+                            x26 |= 0xcccd
+                            x21 = 0x86cd88
+                            x28 = 0x86c000
+                            x22 = 0x83c000
+                            x24 = 0x86cd98
+                            x25 = 0x86cdb0
+                            while (true) {
+                                } cleanup { // try 0x00449b58..0x00449b5c
+                                }
+                                // CODE XREF from fcn.004489d4 @ 0x449b34(x)
+                                (x9, 2) = 3
+                                x8 -= x9
+                                x8 = x8 >> 5
+                                x8 *= x26
+                                v = x20 - x8
+                                if (((unsigned) v) >= 0) {
+                                    break;
+                                }
+                                try { // cleanup at 0x0044b0fc
+                                    w0 = w20
+                                    0x6cbd9c (x0, 0x6d10f, x2, x3) // try.11252.4489d4.to
+                                } cleanup { // try 0x00449b74..0x00449b7c
+                                }
+                                x8 = 0x86d000
+                                x23 = [x8 + 0xce0]
+                                ldarb w8, [x21]
+                                if (w8 == 0) {
+                                    x0 = x21
+                                    0x7508d4 (0x86cd88, 0x6d10f, x2, x3)
+                                    if (!(!w0)) {
+                                        0x4529b8 (0x86cd88, 0x6d10f, x2, x3) // try.11257.4489d4.from
+                                            x0 = 0x86d1a0
+                                            0x452a48 (0x86d1a0, 0x6d10f, x2, x3) // try.11257.4489d4.to
+                                        x8 = 0x86cd80
+                                        [x8] + 8 = x0
+                                        x0 = x8
+                                        0x750a04 (0x86cd88, 0x6d10f, x2, x3)
+                                    }
+                                }
+                                // CODE XREF from fcn.004489d4 @ 0x449cb4(x)
+                                x8 = x23 + x27
+                                x0 = [x28 + 0xd80]
+                                w9 = (byte) [x8 -0x30]
+                                x10 = [x8 -0x20]
+                                w11 = [x8 -0x34]
+                                x12 = x8 - 0x2f
+                                v = w9 & 1
+                                x2 = (eq)? x12 : x10
+                                if (!(!w11)) {
+                                    w9 = (byte) [x8 + 0x30]!
+                                    x10 = [x8 + 8]
+                                    x11 = x9 >> 1
+                                    v = w9 & 1
+                                    w9 = (eq)? 1 : 0
+                                    x10 = (eq)? x11 : x10
+                                    if (!(x10)) {
+                                        w8 = 0xa0
+                                        x8 = ((x20 * x8) + x23) + 0x20
+                                        goto loc_0x00449bd8;
+                                    }
+                                } else {
+                                    loc_0x00449bd8:
+                                    w9 = (byte) [x8]
+                                    v = w9 & 1
+                                    w9 = (eq)? 1 : 0
+                                }
+                                x10 = [x8 + 0x10] // elf_phdr
+                                v = w9 - 0
+                                csinc x3, x10, x8, eq // elf_phdr
+                                try { // cleanup at 0x0044b100
+                                    x1 = x20 + 1
+                                    0x6f6928 (x0, 0x1, 0x9, 0x40) // try.11253.4489d4.to
+                                } cleanup { // try 0x00449bf0..0x00449bf8
+                                }
+                                w8 = [x22 + 0x588]
+                                v = w20 - w8
+                                if (!(w20 - w8)) {
+                                    x0 = x24 + 8
+                                    x23 = x24
+                                    ldarb w8, [x0]
+                                    if (w8 == 0) {
+                                        0x7508d4 (0x86cda0, 0x1, 0x9, 0x40)
+                                        if (!(!w0)) {
+                                            try { // cleanup at 0x0044af1c
+                                                0x452aac (0x86cda0, 0x1, 0x9, 0x40) // try.11254.4489d4.to
+                                            } cleanup { // try 0x00449c1c..0x00449c20
+                                                x19 = x0
+                                                x0 = 0x86cda0
+                                                goto loc_0x00449cdc;
+                                            }
+                                            x23 = x24 + 0x5b5
+                                            x0 = x23
+                                            0x452c98 (0x86d34d, 0x1, 0x9, 0x40)
+                                            x0 = x24
+                                            [x0] + 8 = x23
+                                            x23 = x24
+                                        } else {
+                                            x23 = x24
+                                        }
+                                    }
+                                } else {
+                                    x0 = x25 + 8
+                                    x23 = x25
+                                    ldarb w8, [x0]
+                                    if (w8 == 0) {
+                                        0x7508d4 (0x86cdb8, 0x1, 0x9, 0x40)
+                                        if (!(!w0)) {
+                                            try { // cleanup at 0x0044af0c
+                                                0x452d00 (0x86cdb8, 0x1, 0x9, 0x40) // try.11258.4489d4.to
+                                            } cleanup { // try 0x00449cc0..0x00449cc4
+                                                x19 = x0
+                                                x0 = 0x86cdb8
+                                            }
+                                            x23 = x25 + 0x88f
+                                            x0 = x23
+                                            0x2f84cc (0x86d63f, 0x1, 0x9, 0x40)
+                                            x0 = x25
+                                            [x0] + 8 = x23
+                                            x23 = x25
+                                            loc_0x00449cdc:
+                                            // CODE XREF from fcn.004489d4 @ 0x449c38(x)
+                                            0x750a04 (0x86cdb8, 0x1, 0x9, 0x40)
+                                        } else {
+                                            x23 = x25
+                                        }
+                                    }
+                                }
+                                // CODE XREFS from fcn.004489d4 @ 0x449ce0(x), 0x449ce8(x), 0x449cf0(x)
+                                x23 = [x23]
+                                try { // cleanup at 0x0044b114
+                                    0x4a5400 (0x86cdb8, 0x1, 0x9, 0x40)
+                                    s1 = s0
+                                    s0 = -1.00000000
+                                    x0 = x23
+                                    w1 = 0
+                                    0x46402c (x0, x1, 0x9, 0x40) // try.11255.4489d4.to
+                                } cleanup { // try 0x00449c50..0x00449c68
+                                }
+                                if (w0 != 0) {
+                                    x8 = 0x85ffc8
+                                    x0 = [x8]
+                                    if (!(!x0)) {
+                                        try { // cleanup at 0x0044b110
+                                            0x54bb30 (x0, x1, 0x9, 0x40) // try.11256.4489d4.to
+                                        } // end try
+                                    }
+                                    // CODE XREF from fcn.004489d4 @ 0x449c80(x)
+                                    w8 = [x22 + 0x588]
+                                    v = w20 - w8
+                                    x8 = 0x86c000
+                                    [x8 + 0xa48] = 0
+                                    csinv w8, w20, 0, ne
+                                    [x22 + 0x588] = w8
+                                }
+                                x27 += 0xa0
+                                x20 += 1
+                                try { // cleanup at 0x0044b110
+                                    0x6cc130 (x0, x1, 0x9, 0x40) // try.11251.4489d4.to
+                            }
+                            v = x8 - 0x40
+                            if (((unsigned) v) < 0) {
+                                try { // cleanup at 0x0044b05c
+                                    0x44bd18 (x0, 0x6d10f, x2, x3)
+                                    0x44b14c (x0, 0x6d10f, x2, x3) // try.11259.4489d4.to
+                                } cleanup { // try 0x00449cfc..0x00449d04
+                                }
+                                if (w0 != 0) {
+                                    x8 = 0x85ffc8
+                                    x0 = [x8]
+                                    if (!(!x0)) {
+                                        try { // cleanup at 0x0044b11c
+                                            0x54bb30 (x0, 0x6d10f, x2, x3)
+                                    }
+                                        x8 = 0x86c000
+                                        [x8 + 0xa48] = 0
+                                        x20 = 0x86dce0
+                                        x0 = x20
+                                        0x44bdb4 (0x86dce0, 0x6d10f, x2, x3)
+                                        (x9, 2) = 3
+                                        w10 = -1
+                                        x8 -= x9
+                                        w9 = 0xcccd
+                                        x8 = x8 >> 5
+                                        w9 |= 0xcccc << 16
+                                        w8 = (w8 * w9) + w10
+                                        [x22 + 0x588] = w8
+                                } else {
+                                    goto loc_0x00449d58;
+                                }
+                            } else {
+                                    loc_0x00449d58:
+                                    w8 = [x22 + 0x588]
+                            }
+                                // CODE XREF from fcn.004489d4 @ 0x449d54(x)
+                                if (w8 == 0x1f) {
+                                    (x10, 2) = 3
+                                    x9 -= x10
+                                    x10 = -0x3333333333333334
+                                    x9 = x9 >> 5
+                                    x10 |= 0xcccd
+                                    x9 *= x10
+                                    v = x9 - (w8 uxtw)
+                                    if (((unsigned) v) > 0) {
+                                        0x6f892c (x0, 0x6d10f, x2, x3) // try.11261.4489d4.from
+                                        } // end try
+                                    try { // cleanup at 0x0044b028
+                                        0x44be50 (x0, 0x6d10f, x2, x3)
+                                        w8 = [x22 + 0x588]
+                                        w1 = w8 + 1
+                                        0x6f65c4 (x0, x1, x2, x3) // try.11261.4489d4.to
+                                    } cleanup { // try 0x00449d84..0x00449d94
+                                    }
+                                    x8 = [x22 + 0x588]
+                                    w9 = 0xa0
+                                    x10 = [0x86dce0]
+                                    smaddl x0, w8, w9, x10
+                                    try { // cleanup at 0x0044b11c
+                                        0x44beec (0xffffffffffffff60, x1, x2, x3) // try.11262.4489d4.to
+                                    } // end try
+                                    w8 = [x22 + 0x588]
+                                    v = w8 - 1
+                                    if (w8 >= 1) {
+                                        try { // cleanup at 0x0044afe4
+                                            0x44c864 (0xffffffffffffff60, x1, x2, x3)
+                                            0x44b14c (0xffffffffffffff60, x1, x2, x3) // try.11263.4489d4.to
+                                        } cleanup { // try 0x00449dbc..0x00449dc4
+                                        }
+                                        if (w0 != 0) {
+                                            x8 = 0x85ffc8
+                                            x0 = [x8]
+                                            if (!(!x0)) {
+                                                try { // cleanup at 0x0044b11c
+                                                    0x54bb30 (x0, x1, x2, x3) // try.11264.4489d4.to
+                                            }
+                                            } // end try
+                                            x8 = [x22 + 0x588]
+                                            w9 = 0xa0
+                                            x10 = [0x86dce0]
+                                            smaddl x0, w8, w9, x10
+                                            x8 = 0x86c000
+                                            [x8 + 0xa48] = 0
+                                            x1 = x0 - 0xa0
+                                            0x44c900 (0xffffffffffffff60, 0xfffffffffffffec0, x2, x3)
+                                            w8 = [x22 + 0x588]
+                                            w8 -= 1
+                                            [x22 + 0x588] = w8
+                                        } else {
+                                            w8 = [x22 + 0x588]
+                                        }
+                                    }
+                                    // CODE XREF from fcn.004489d4 @ 0x449e10(x)
+                                    (x10, 2) = 3
+                                    x20 = 0xcccccccccccccccd
+                                    w8 += 1
+                                    x9 -= x10
+                                    x9 = x9 >> 5
+                                    x9 *= x20
+                                    v = x9 - (w8 sxtw)
+                                    if (((unsigned) v) > 0) {
+                                        try { // cleanup at 0x0044afbc
+                                            0x44ca88 (0xffffffffffffff60, x1, x2, x3)
+                                            0x44b14c (0xffffffffffffff60, x1, x2, x3) // try.11265.4489d4.to
+                                        } cleanup { // try 0x00449e3c..0x00449e44
+                                        }
+                                        if (w0 != 0) {
+                                            x8 = 0x85ffc8
+                                            x0 = [x8]
+                                            if (!(!x0)) {
+                                                try { // cleanup at 0x0044b11c
+                                                    0x54bb30 (x0, x1, x2, x3) // try.11266.4489d4.to
+                                            }
+                                            } // end try
+                                            x8 = [x22 + 0x588]
+                                            w9 = 0xa0
+                                            x10 = [0x86dce0]
+                                            smaddl x0, w8, w9, x10
+                                            x8 = 0x86c000
+                                            [x8 + 0xa48] = 0
+                                            x1 = x0 + 0xa0
+                                            0x44c900 (0xffffffffffffff60, x1, x2, x3)
+                                            w8 = [x22 + 0x588]
+                                            w8 += 1
+                                            [x22 + 0x588] = w8
+                                        }
+                                    }
+                                    (x9, 2) = 3
+                                    x8 -= x9
+                                    x8 = x8 >> 5
+                                    x8 *= x20
+                                    v = x8 - 0x3f // '?'
+                                    if (((unsigned) v) <= 0) {
+                                        try { // cleanup at 0x0044afb8
+                                            0x44cb24 (0xffffffffffffff60, x1, x2, x3)
+                                            0x44b14c (0xffffffffffffff60, x1, x2, x3) // try.11267.4489d4.to
+                                        } cleanup { // try 0x00449ea8..0x00449eb0
+                                        }
+                                        if (w0 != 0) {
+                                            x8 = 0x85ffc8
+                                            x0 = [x8]
+                                            if (!(!x0)) {
+                                                try { // cleanup at 0x0044b11c
+                                                    0x54bb30 (x0, x1, x2, x3) // try.11268.4489d4.to
+                                            }
+                                            } // end try
+                                            x8 = [x22 + 0x588]
+                                            w9 = 0xa0
+                                            x10 = [0x86dce0]
+                                            smaddl x1, w8, w9, x10
+                                            x8 = 0x86c000
+                                            [x8 + 0xa48] = 0
+                                            try { // cleanup at 0x0044afa0
+                                                x0 = x29 - 0xd0
+                                                0x43175c (0x10077ed0, 0xffffffffffffff60, x2, x3) // try.11269.4489d4.to
+                                            } cleanup { // try 0x00449ee8..0x00449ef0
+                                            }
+                                            x8 = [x22 + 0x588]
+                                            w9 = 0xa0
+                                            x10 = [x19]
+                                            smaddl x8, w8, w9, x10
+                                            try { // cleanup at 0x0044af90
+                                                x1 = x8 + 0xa0
+                                                x2 = x29 - 0xd0
+                                                x0 = x19
+                                                0x4395e8 (0x86dce0, x1, 0x10077ed0, x3) // try.11270.4489d4.to
+                                            } cleanup { // try 0x00449f04..0x00449f14
+                                                x19 = x0
+                                                x0 = x29 - 0xd0
+                                                0x29175c (0x10077f30, x1, x2, x3)
+                                            }
+                                            w8 = [x22 + 0x588]
+                                            x0 = x29 - 0xd0
+                                            w8 += 1
+                                            [x22 + 0x588] = w8
+                                            0x29175c (0x10077ed0, x1, 0x10077ed0, x3) // try.11271.4489d4.from
+                                        }
+                                    }
+                                    try { // cleanup at 0x0044b024
+                                        0x44cbc0 (0xffffffffffffff60, x1, x2, x3)
+                                        0x44b14c (0xffffffffffffff60, x1, x2, x3) // try.11271.4489d4.to
+                                    } cleanup { // try 0x00449f28..0x00449f30
+                                    }
+                                    if (w0 != 0) {
+                                        x8 = 0x85ffc8
+                                        x0 = [x8]
+                                        if (!(!x0)) {
+                                            try { // cleanup at 0x0044b11c
+                                                0x54bb30 (x0, x1, x2, x3) // try.11272.4489d4.to
+                                        }
+                                        } // end try
+                                        x8 = [x22 + 0x588]
+                                        w9 = 0xa0
+                                        x10 = [x19]
+                                        smaddl x1, w8, w9, x10
+                                        x8 = 0x86c000
+                                        [x8 + 0xa48] = 0
+                                        try { // cleanup at 0x0044afb4
+                                            x0 = x19
+                                            0x44cc5c (0x86dce0, 0xffffffffffffff60, x2, x3) // try.11273.4489d4.to
+                                        } cleanup { // try 0x00449f64..0x00449f6c
+                                        }
+                                        w8 = -1
+                                        [x22 + 0x588] = w8
+                                    }
+                                    }
+                                }
+                            try { // cleanup at 0x0044b11c
+                                0x6f892c (x0, 0x6d10f, x2, x3) // try.11274.4489d4.to
+                            x8 = 0x86d060
+                            ldarb w8, [x8]
+                            if (w8 == 0) {
+                                x0 = 0x86d060
+                                0x7508d4 (0x86d060, 0x6d10f, x2, x3)
+                                if (!(!w0)) {
+                                    0x4563ec (0x86d060, 0x6d10f, x2, x3) // try.11311.4489d4.from
+                                        x0 = 0x86d180
+                                        0x435978 (0x86d180, 0x6d10f, x2, x3) // try.11311.4489d4.to
+                                    x8 = 0x86d058
+                                    [x8] + 8 = x0
+                                    x0 = x8
+                                    0x750a04 (0x86d060, 0x6d10f, x2, x3)
+                                }
+                            }
+                            // CODE XREF from fcn.004489d4 @ 0x44ac4c(x)
+                            x8 = 0x86d000
+                            x19 = [x8 + 0x58]
+                            x0 = strlen (x19)
+                            x9 = 0x86dc78
+                            w8 = (byte) [x9]
+                            x9 = [x9 + 8]
+                            x10 = x8 >> 1
+                            v = w8 & 1
+                            x9 = (eq)? x10 : x9
+                            v = x0 - x9
+                            if (!(x0 - x9)) {
+                                x2 = x0
+                                v = x0 + 1
+                                if (x0 + 1) {
+                                    x9 = 0x86dc79
+                                    v = w8 & 1
+                                    x10 = [x9 0xf]
+                                    x1 = x19
+                                    x0 = (eq)? x9 : x10
+                                    x0 = memcmp (0x86dc79, x1, 0)
+                                    if (!(w0)) {
+                                        try { // cleanup at 0x0044afc8
+                                            0x44ccf4 (0x86dc79, x1, x2, x3)
+                                            0x44b14c (0x86dc79, x1, x2, x3) // try.11275.4489d4.to
+                                        } cleanup { // try 0x00449fe8..0x00449ff0
+                                        }
+                                        if (w0 != 0) {
+                                            try { // cleanup at 0x0044b11c
+                                                x8 = sp + 0x90
+                                                0x42d81c (0x86dc79, x1, x2, x3) // try.11277.4489d4.from
+                                                } // end try
+                                            try { // cleanup at 0x0044afa4
+                                                x0 = sp + 0x90
+                                                0x44b184 (0x10077af0, x1, x2, x3) // try.11277.4489d4.to
+                                            } cleanup { // try 0x00449ffc..0x0044a004
+                                                x19 = x0
+                                                x0 = sp + 0x90
+                                                0x291690 (0x10078090, x1, x2, x3)
+                                            }
+                                            x0 = sp + 0x90
+                                            0x291690 (0x10077af0, x1, x2, x3)
+                                        }
+                                    }
+                                    goto loc_0x0044a00c;
+                                } else {
+                                    x8 = [[var_8h] + 0x28]
+                                    x9 = [x29 -0x18] // elf_shdr
+                                    v = x8 - x9
+                                    if (!(x8 - x9)) {
+                                        try { // catch at 0x0044affc
+                                            x0 = 0x86dc78
+                                            0x1e4a70 (0x86dc78, 0x6d10f, x2, x3) // try.11316.4489d4.to
+                                        } catch (...) { // try 0x0044ad58..0x0044ad64
+                                            0x21d628 (x0, x1, x2, x3) // try.11216.4489d4.cleanup
+                                        }
+                                        x19 = x0
+                                        x0 = 0x86cb00
+                                        0x750aac (0x86cb00, 0x6d10f, x2, x3)
+                                        loc_0x0044b050:
+                                        // CODE XREFS from fcn.004489d4 @ 0x44ad74(x), 0x44ad88(x), 0x44b00c(x), 0x44b048(x)
+                                        x0 = x29 - 0xd0
+                                        0x291690 (0x10077ed0, 0x6d10f, x2, x3)
+                                        loc_0x0044b124:
+                                        // XREFS: CODE 0x0044af8c  CODE 0x0044af9c  CODE 0x0044afb0
+                                        // XREFS: CODE 0x0044afd8  CODE 0x0044aff4  CODE 0x0044b01c
+                                        // XREFS: CODE 0x0044b058  CODE 0x0044b0c0  CODE 0x0044b0e0
+                                        x0 = sp + 0x3b0
+                                        0x290c28 (0x10077e10, 0x6d10f, x2, x3)
+                                        x8 = [[var_8h] + 0x28]
+                                        x9 = [x29 -0x18] // elf_shdr
+                                        v = x8 - x9
+                                        if (!(x8 - x9)) {
+                                            x0 = x19
+                                            0x76d5ac (0x86dc78, 0x6d10f, x2, x3)
+                                        }
+                                    }
+                                    goto loc_0x0044b148;
+                                }
+                            } else {
+                                loc_0x0044a00c:
+                                w0 = (byte) [var_3b0h]
+                                try { // cleanup at 0x0044b11c
+                                    0x6cae1c (x0, 0x6d10f, x2, x3) // try.11278.4489d4.to
+                                x8 = 0x86d090
+                                ldarb w8, [x8]
+                                if (w8 == 0) {
+                                    x0 = 0x86d090
+                                    0x7508d4 (0x86d090, 0x6d10f, x2, x3)
+                                    if (!(!w0)) {
+                                        try { // cleanup at 0x0044ad9c
+                                            0x456758 (0x86d090, 0x6d10f, x2, x3) // try.11312.4489d4.to
+                                        x19 = 0x86d088
+                                        x20 = x19 + 0x51a
+                                        x0 = x20
+                                        0x456984 (0x86d5a2, 0x6d10f, x2, x3)
+                                        [x19] + 8 = x20
+                                        x0 = x19
+                                        0x750a04 (0x86d090, 0x6d10f, x2, x3)
+                                    }
+                                }
+                                // CODE XREF from fcn.004489d4 @ 0x44ac84(x)
+                                x8 = 0x86d000
+                                x19 = [x8 + 0x88]
+                                try { // cleanup at 0x0044b09c
+                                    0x4a5400 (x0, 0x6d10f, x2, x3)
+                                    s1 = s0
+                                    s0 = -1.00000000
+                                    x0 = x19
+                                    w1 = 0
+                                    0x46402c (x0, x1, x2, x3) // try.11279.4489d4.to
+                                } cleanup { // try 0x0044a02c..0x0044a044
+                                }
+                                if (w0 != 0) {
+                                    x8 = 0x85ffc8
+                                    x0 = [x8]
+                                    if (!(!x0)) {
+                                        try { // cleanup at 0x0044b11c
+                                            0x54bb30 (x0, x1, x2, x3) // try.11280.4489d4.to
+                                    }
+                                    } // end try
+                                    x8 = 0x86c000
+                                    [x8 + 0xa48] = 0
+                                        x1 = 0x86dc78
+                                        x0 = sp + 0x10
+                                        0x42a024 (0x10077a70, 0x86dc78, x2, x3) // try.11282.4489d4.from
+                                        } cleanup { // try 0x0044a064..0x0044a074
+                                    }
+                                    try { // cleanup at 0x0044afe8
+                                        x8 = x29 - 0xd0
+                                        x0 = sp + 0x10
+                                        0x42a53c (0x10077a70, 0x86dc78, x2, x3) // try.11282.4489d4.to
+                                    } cleanup { // try 0x0044a074..0x0044a080
+                                        x19 = x0
+                                        x0 = sp + 0x10
+                                        0x291690 (0x10078010, x1, x2, x3)
+                                    }
+                                    x8 = 0x86d000
+                                    w8 = (byte) [x8 + 0x278]
+                                    if (w8 != 0) {
+                                        x8 = 0x86d000
+                                        x0 = [x8 + 0x288]
+                                        0x76ac1c (x0, 0x86dc78, x2, x3)
+                                    }
+                                    q0 = [x29 -0xd0]
+                                    x8 = [x29 -0xc0]
+                                    x19 = 0x86d278
+                                    x0 = sp + 0x10
+                                    sturh 0, [x29, -0xd0]
+                                    [x19] = q0
+                                    [x19 + 0x10] = x8
+                                    0x291690 (0x10077a70, 0x86dc78, x2, x3)
+                                    w8 = (byte) [x19]
+                                    x9 = [x19 + 8]
+                                    x10 = x8 >> 1
+                                    v = w8 & 1
+                                    x8 = (eq)? x10 : x9
+                                    if (!(x8)) {
+                                        try { // cleanup at 0x0044afc4
+                                            0x44cdec (0x10077a70, 0x86dc78, x2, x3)
+                                            x1 = x0
+                                            x0 = 0x86d290
+                                            0x72620c (0x86d290, 0x10077a70, x2, x3) // try.11283.4489d4.to
+                                        } cleanup { // try 0x0044a0d4..0x0044a0e8
+                                        }
+                                        x8 = 0x86c000
+                                        [x8 + 0x9a0] = (byte) 0
+                                    }
+                                }
+                                x8 = 0x86d0c0
+                                ldarb w8, [x8]
+                                if (w8 == 0) {
+                                    x0 = 0x86d0c0
+                                    0x7508d4 (0x86d0c0, x1, x2, x3)
+                                    if (!(!w0)) {
+                                        try { // cleanup at 0x0044ad8c
+                                            0x456d50 (0x86d0c0, x1, x2, x3) // try.11313.4489d4.to
+                                        x19 = 0x86d0b8
+                                        x20 = x19 + 0x359
+                                        x0 = x20
+                                        0x456f5c (0x86d411, x1, x2, x3)
+                                        [x19] + 8 = x20
+                                        x0 = x19
+                                        0x750a04 (0x86d0c0, x1, x2, x3)
+                                    }
+                                }
+                                // CODE XREF from fcn.004489d4 @ 0x44acbc(x)
+                                x8 = 0x86d000
+                                x19 = [x8 + 0xb8]
+                                try { // cleanup at 0x0044b098
+                                    0x4a5400 (x0, x1, x2, x3)
+                                    s1 = s0
+                                    s0 = -1.00000000
+                                    x0 = x19
+                                    w1 = 0
+                                    0x46402c (x0, x1, x2, x3) // try.11284.4489d4.to
+                                } cleanup { // try 0x0044a108..0x0044a120
+                                }
+                                if (w0 != 0) {
+                                    x8 = 0x85ffc8
+                                    x0 = [x8]
+                                    if (!(!x0)) {
+                                        try { // cleanup at 0x0044b11c
+                                            0x54bb30 (x0, x1, x2, x3) // try.11285.4489d4.to
+                                    }
+                                    } // end try
+                                    x8 = 0x86c9a3
+                                    w9 = 1
+                                    [x8 0xa5] = 0
+                                    [x8] = (byte) w9
+                                    goto loc_0x0044a160;
+                                } else {
+                                    x8 = 0x86c000
+                                    w8 = (byte) [x8 + 0x9a3]
+                                    v = w8 - 1
+                                    if (!(w8 - 1)) {
+                                            loc_0x0044a160:
+                                        try { // cleanup at 0x0044b088
+                                            // CODE XREF from fcn.004489d4 @ 0x44a14c(x)
+                                            0x44cf20 (x0, x1, x2, x3)
+                                            w1 = 0
+                                            0x4a58f4 (x0, x1, x2, x3) // try.11287.4489d4.from
+                                            } cleanup { // try 0x0044a160..0x0044a16c
+                                        }
+                                        try { // cleanup at 0x0044b084
+                                            0x44d020 (x0, x1, x2, x3)
+                                            0x44b14c (x0, x1, x2, x3) // try.11287.4489d4.to
+                                        } cleanup { // try 0x0044a16c..0x0044a174
+                                        }
+                                        if (w0 != 0) {
+                                            try { // cleanup at 0x0044afc0
+                                                x0 = 0x86dc78
+                                                x8 = x29 - 0xd0
+                                                0x42beb4 (0x86dc78, x1, x2, x3) // try.11288.4489d4.to
+                                            } cleanup { // try 0x0044a178..0x0044a188
+                                            }
+                                            x8 = 0x86d000
+                                            w8 = (byte) [x8 + 0x278]
+                                            if (w8 != 0) {
+                                                x8 = 0x86d000
+                                                x0 = [x8 + 0x288]
+                                                0x76ac1c (x0, x1, x2, x3)
+                                            }
+                                            q0 = [x29 -0xd0]
+                                            x12 = 0x86d278
+                                            x11 = [x29 -0xc0]
+                                            [x12] = q0
+                                            w8 = (byte) [x12]
+                                            x9 = [x12 + 8]
+                                            [x12 + 0x10] = x11
+                                            x10 = x8 >> 1
+                                            v = w8 & 1
+                                            x8 = (eq)? x10 : x9
+                                            if (!(x8)) {
+                                                x8 = 0x86c9a0
+                                                [x8] = (byte) 0
+                                                [x8 + 3] = (byte) 0
+                                            }
+                                        }
+                                        try { // cleanup at 0x0044b080
+                                            0x44d14c (x0, x1, x2, x3)
+                                            0x44b14c (x0, x1, x2, x3) // try.11289.4489d4.to
+                                        } cleanup { // try 0x0044a1e0..0x0044a1e8
+                                        }
+                                        if (w0 != 0) {
+                                            x8 = 0x86c000
+                                            [x8 + 0x9a3] = (byte) 0
+                                        }
+                                    }
+                                }
+                                try { // cleanup at 0x0044b11c
+                                    0x6caee8 (x0, x1, x2, x3) // try.11290.4489d4.to
+                                } // end try
+                                goto loc_0x00448e5c;
+                            }
+                        }
+                    }
+                } else {
+                    x8 = 0x86cab8
+                    ldarb w8, [x8]
+                    if (w8 == 0) {
+                        x0 = 0x86cab8
+                        0x7508d4 (0x86cab8, 0x70d8d, x2, x3)
+                        if (!(!w0)) {
+                            0x44ef80 (0x86cab8, 0x70d8d, x2, x3)
+                            x8 = 0x86d000
+                            w9 = (byte) [x8 + 0xee4]
+                            x8 = 0x86de30
+                            if (!(!w9)) {
+                                x9 = 0x5e000
+                                (q1, 2) = 3
+                                q0 = [x9 + 0x700]
+                                (q3, 2) = 3
+                                (q5, 2) = 3
+                                x9 = 0x64000
+                                v1.16b ^= v0.16b
+                                v2.16b ^= v0.16b
+                                [x8 + 0xb4] = (byte) 0
+                                v3.16b ^= v0.16b
+                                v4.16b ^= v0.16b
+                                v5.16b ^= v0.16b
+                                stp q1, q2, [x8]
+                                s1 = [x8 + 0xb0]
+                                (q2, 2) = 3
+                                [x8 + 0x20] = (q3, 2)
+                                ushll v1.8h, v1.8b, 0
+                                d4 = [x9 + 0xbe0] // (pstr 0x0007002d) "__ZL29__linker_init_post_relocationR19KernelArgumentBlockR6soin"
+                                v3.16b = v6.16b ^ v0.16b
+                                v6.16b = v7.16b ^ v0.16b
+                                v2.16b ^= v0.16b
+                                v1.8b ^= v4.8b // "__ZL29__linker_init_post_relocationR19KernelArgumentBlockR6soin"
+                                (q7, 2) = 3
+                                [x8 + 0x40] = (q5, 2)
+                                q5 = [x8 + 0xa0]
+                                [x8 + 0x60] = (q2, 2)
+                                xtn v1.8b, v1.8h
+                                v3.16b = v7.16b ^ v0.16b
+                                v4.16b ^= v0.16b
+                                v0.16b = v5.16b ^ v0.16b
+                                [x8 + 0x80] = (q3, 2)
+                                [x8 + 0xa0] = q0
+                                [x8 + 0xb0] = s1
+                            }
+                            x0 = 0x86cab0
+                            [x0] + 8 = x8
+                            0x750a04 (0x86cab8, 0x70d8d, x2, x3)
+                        }
+                    }
+                    // CODE XREF from fcn.004489d4 @ 0x44a728(x)
+                    x8 = 0x86c000
+                    x0 = [x8 + 0xab0]
+                    try { // cleanup at 0x0044b094
+                        w1 = 0
+                        0x4a58f4 (x0, x1, x2, x3) // try.11211.4489d4.to
+                    x8 = 0x86cad0
+                    ldarb w8, [x8]
+                    if (w8 == 0) {
+                        x0 = 0x86cad0
+                        0x7508d4 (0x86cad0, x1, x2, x3)
+                        if (!(!w0)) {
+                            try { // cleanup at 0x0044ae2c
+                                0x44f05c (0x86cad0, x1, x2, x3) // try.11302.4489d4.to
+                            x19 = 0x86cac8
+                            x20 = x19 + 0x905
+                            x0 = x20
+                            0x44f268 (0x86d3cd, x1, x2, x3)
+                            [x19] + 8 = x20
+                            x0 = x19
+                            0x750a04 (0x86cad0, x1, x2, x3)
+                        }
+                    }
+                    // CODE XREF from fcn.004489d4 @ 0x44a760(x)
+                    x8 = 0x86c000
+                    x19 = [x8 + 0xac8]
+                    try { // cleanup at 0x0044b0ac
+                        0x4a5400 (x0, x1, x2, x3)
+                        s1 = s0
+                        s0 = -1.00000000
+                        x0 = x19
+                        w1 = 0
+                        0x46402c (x0, x1, x2, x3) // try.11212.4489d4.to
+                    } cleanup { // try 0x004490b4..0x004490cc
+                    }
+                    if (w0 != 0) {
+                        movi v0.2d, 0000000000000000
+                        w8 = 1
+                        [var_60h] = (0, 2)
+                        sturb w8, [x29, -0x70]
+                        [x29 -0x68] = 0
+                        [var_d0h] = (q0, 2)
+                        [var_b0h] = (q0, 2)
+                        [var_90h] = (q0, 2)
+                        0x722fe8 (x0, x1, x2, x3)
+                        x8 = 0x86cae8
+                        ldarb w8, [x8]
+                        if (w8 == 0) {
+                            x8 = 0x86cae8
+                            x19 = x0
+                            x0 = x8
+                            0x7508d4 (0x86cae8, x1, x2, x3)
+                            w8 = w0
+                            x0 = x19
+                            if (!(!w8)) {
+                                0x44f2a4 (x0, x1, x2, x3) // try.11314.4489d4.from
+                                    x0 = 0x86c9a4
+                                    0x44f334 (0x86c9a4, x1, x2, x3) // try.11314.4489d4.to
+                                x8 = 0x86cae0
+                                [x8] + 8 = x0
+                                x0 = x8
+                                0x750a04 (0x86cae8, x1, x2, x3)
+                                x0 = x19
+                            }
+                        }
+                        // CODE XREF from fcn.004489d4 @ 0x44ad08(x)
+                        x19 = [0x86cae0]
+                        try { // cleanup at 0x0044b04c
+                            x8 = sp + 0x318
+                            0x72728c (x0, x1, x2, x3) // try.11214.4489d4.from
+                            } // end try
+                        try { // cleanup at 0x0044b034
+                            x0 = sp + 0x318
+                            x1 = 0
+                            x2 = x19
+                            0x725c74 (0x10077d78, x1, x2, x3) // try.11214.4489d4.to
+                        } cleanup { // try 0x00449114..0x00449124
+                            w8 = (byte) [var_318h]
+                            x19 = x0
+                        }
+                        w20 = (byte) [x0]
+                        (x8, 2) = 3
+                        w22 = (byte) [x0 + 1]
+                        x21 = x29 - 0xd0
+                        x9 = [x0 2]
+                        [x0 + 8] = (0, 2)
+                        [x0] = 0
+                        w10 = (byte) [x29 -0xd0]
+                        [x29 -0x28] = x9
+                        [x21 0xae] = x8
+                        if (w10 != 0) {
+                            x0 = [x29 -0xc0]
+                            0x76ac1c (x0, x1, x2, x3)
+                        }
+                        x8 = [x29 -0x28]
+                        x9 = [x21 0xae]
+                        w10 = (byte) [var_318h]
+                        sturb w20, [x29, -0xd0]
+                        sturb w22, [x29, -0xcf]
+                        [x21 2] = x8
+                        [var_c8h] = (x9, 2)
+                        if (w10 != 0) {
+                            x0 = [var_328h]
+                            0x76ac1c (x0, x1, x2, x3)
+                        }
+                        x8 = 0x86cb00
+                        ldarb w8, [x8]
+                        if (w8 == 0) {
+                            x0 = 0x86cb00
+                            0x7508d4 (0x86cb00, x1, x2, x3)
+                            if (!(!w0)) {
+                                try { // cleanup at 0x0044ad64
+                                    0x44f394 (0x86cb00, x1, x2, x3) // try.11315.4489d4.to
+                                x19 = 0x86caf8
+                                x20 = x19 + 0x7c9
+                                x0 = x20
+                                0x44f568 (0x86d2c1, x1, x2, x3)
+                                [x19] + 8 = x20
+                                x0 = x19
+                                0x750a04 (0x86cb00, x1, x2, x3)
+                            }
+                        }
+                        // CODE XREF from fcn.004489d4 @ 0x44ad40(x)
+                        x8 = 0x86c000
+                        x19 = x29 - 0xd0
+                        x1 = [x8 + 0xaf8]
+                        try { // cleanup at 0x0044b030
+                            x0 = x19 + 0x18
+                            0x72620c (0x10077ee8, x1, x2, x3) // try.11215.4489d4.to
+                        } cleanup { // try 0x0044919c..0x004491a4
+                        }
+                        q0 = [x29 -0xd0]
+                        x8 = sp + 0x290
+                        x9 = [x29 -0xc0]
+                        x10 = [x19 0x28]
+                        [var_d0h] = (0, 2)
+                        [var_290h] = q0
+                        q0 = [x19 0x18]
+                        [var_2a0h] = x9
+                        x9 = [x29 -0x90]
+                        [x8 0x18] = q0
+                        q0 = [x29 -0xa0]
+                        [var_2b8h] = x10
+                        x10 = [x29 -0x78]
+                        [var_2c0h] = q0
+                        q0 = [x21 0x48]
+                        [var_2d0h] = x9
+                        w9 = (byte) [x29 -0x70]
+                        [x8 0x48] = q0
+                        q0 = [x21 0x68]
+                        [x19 + 0x18] = (0, 2)
+                        [x19 0x28] = 0
+                        [x29 -0xc0] = 0
+                        [var_a0h] = (0, 2)
+                        [var_2e8h] = x10
+                        x10 = x29 - 0xd0
+                        [var_80h] = (0, 2)
+                        [var_90h] = (0, 2)
+                        [var_2f0h] = (byte) w9
+                        x9 = [x29 -0x58]
+                        [x8 0x68] = q0
+                        x8 = 0x85ffc8
+                        [var_308h] = x9
+                        [x10 + 0x68] = (0, 2)
+                        x0 = [x8]
+                        [x10 0x78] = 0
+                        if (!(!x0)) {
+                            try { // cleanup at 0x0044b000
+                                0x54bb30 (x0, x1, x2, x3) // try.11216.4489d4.to
+                        }
+                        } // end try
+                        x19 = 0x86c9a0
+                        x0 = 0x86dc78
+                        x1 = sp + 0x290
+                        [x19 + 0xa8] = 0
+                        0x42d304 (0x86dc78, 0x10077cf0, x2, x3)
+                        x8 = 0x83c000
+                        w9 = -1
+                        w10 = (byte) [x19 + 0x8d8]
+                        [x8 + 0x588] = w9
+                        w8 = 1
+                        [x19] = w8
+                        if (w10 == 0) {
+                            x8 = 0x86d000
+                            [x8 + 0x278] = (half) 0
+                        } else {
+                            x8 = 0x86d280
+                            x9 = [x8 + 8]
+                            [x9] = (byte) 0
+                            [x8] = 0
+                        }
+                        // CODE XREF from fcn.004489d4 @ 0x44927c(x)
+                        x8 = 0x86d000
+                        w9 = (byte) [x8 + 0x290]
+                        if (w9 == 0) {
+                            [x8 + 0x290] = (half) 0
+                        } else {
+                            x8 = 0x86d298
+                            x9 = [x8 + 8]
+                            [x9] = (byte) 0
+                            [x8] = 0
+                        }
+                        // CODE XREF from fcn.004489d4 @ 0x4493f4(x)
+                        x20 = [var_2f8h]
+                        if (!(!x20)) {
+                            x19 = [var_300h]
+                            x0 = x20
+                            v = x19 - x20
+                            if (x19 != x20) {
+                                do {
+                                    x19 -= 0xa0
+                                    x0 = x19
+                                    0x29175c (0xffffffffffffff60, 0x10077cf0, x2, x3)
+                                    v = x19 - x20
+                                } while (x19 - x20);
+                                x0 = [var_2f8h]
+                            }
+                            [var_300h] = x20
+                            0x76ac1c (x0, 0x10077cf0, x2, x3)
+                        }
+                        w8 = (byte) [var_2d8h]
+                        if (w8 == 0) {
+                            w8 = (byte) [var_2c0h]
+                            if (w8 == 0) {
+                                goto loc_0x00449454;
+                            } else {
+                                goto loc_0x00449480;
+                            }
+                        } else {
+                            x0 = [var_2e8h]
+                            0x76ac1c (x0, 0x10077cf0, x2, x3)
+                            w8 = (byte) [var_2c0h]
+                            if (w8 != 0) {
+                                loc_0x00449480:
+                                x0 = [var_2d0h]
+                                0x76ac1c (x0, 0x10077cf0, x2, x3)
+                                w8 = (byte) [var_2a8h]
+                                if (w8 != 0) {
+                                    goto loc_0x00449490;
+                                } else {
+                                    goto loc_0x0044945c;
+                                }
+                            } else {
+                                loc_0x00449454:
+                                w8 = (byte) [var_2a8h]
+                                if (w8 == 0) {
+                                    loc_0x0044945c:
+                                    w8 = (byte) [var_290h]
+                                    if (w8 == 0) {
+                                        goto loc_0x00449464;
+                                    } else {
+                                        goto loc_0x004494a0;
+                                    }
+                                } else {
+                                    loc_0x00449490:
+                                    x0 = [var_2b8h]
+                                    0x76ac1c (x0, 0x10077cf0, x2, x3)
+                                    w8 = (byte) [var_290h]
+                                    if (w8 != 0) {
+                                        loc_0x004494a0:
+                                        x0 = [var_2a0h]
+                                        0x76ac1c (x0, 0x10077cf0, x2, x3)
+                                        x20 = [x29 -0x68]
+                                        if (!(!x20)) {
+                                            goto loc_0x004494b0;
+                                        }
+                                    } else {
+                                        loc_0x00449464:
+                                        x20 = [x29 -0x68]
+                                        if (!(x20)) {
+                                        } else {
+                                            loc_0x004494b0:
+                                            x19 = [x29 -0x60]
+                                            x0 = x20
+                                            v = x19 - x20
+                                            if (x19 != x20) {
+                                                do {
+                                                    x19 -= 0xa0
+                                                    x0 = x19
+                                                    0x29175c (0xffffffffffffff60, 0x10077cf0, x2, x3)
+                                                    v = x19 - x20
+                                                } while (x19 - x20);
+                                                x0 = [x29 -0x68]
+                                            }
+                                            [x29 -0x60] = x20
+                                            0x76ac1c (x0, 0x10077cf0, x2, x3)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // CODE XREF from fcn.004489d4 @ 0x44946c(x)
+                        w8 = (byte) [x29 -0x88]
+                        if (w8 == 0) {
+                            w8 = (byte) [x29 -0xa0]
+                            if (w8 == 0) {
+                                goto loc_0x004494f0;
+                            } else {
+                                goto loc_0x004499b8;
+                            }
+                        } else {
+                            x0 = [x29 -0x78]
+                            0x76ac1c (x0, 0x10077cf0, x2, x3)
+                            w8 = (byte) [x29 -0xa0]
+                            if (w8 != 0) {
+                                loc_0x004499b8:
+                                x0 = [x29 -0x90]
+                                0x76ac1c (x0, 0x10077cf0, x2, x3)
+                                w8 = (byte) [x29 -0xb8]
+                                if (w8 != 0) {
+                                    goto loc_0x004499c8;
+                                } else {
+                                    goto loc_0x004494f8;
+                                }
+                            } else {
+                                loc_0x004494f0:
+                                w8 = (byte) [x29 -0xb8]
+                                if (w8 == 0) {
+                                    loc_0x004494f8:
+                                    w8 = (byte) [x29 -0xd0]
+                                    if (w8 != 0) {
+                                        goto loc_0x00449500;
+                                    }
+                                } else {
+                                    loc_0x004499c8:
+                                    x0 = [x29 -0xa8]
+                                    0x76ac1c (x0, 0x10077cf0, x2, x3)
+                                    w8 = (byte) [x29 -0xd0]
+                                    if (w8 == 0) {
+                                    } else {
+                                        loc_0x00449500:
+                                        x0 = [x29 -0xc0]
+                                        0x76ac1c (x0, 0x10077cf0, x2, x3)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // CODE XREF from fcn.004489d4 @ 0x4499d8(x)
+                    x19 = [var_3c0h]
+                    x28 = [var_3c8h]
+                    v = x19 - x28
+                    if (x19 != x28) {
+                        x27 = -0x3333333333333334
+                        x23 = 0x86cb78
+                        x27 |= 0xcccd
+                        x21 = 0x86c000
+                        x20 = 0x86c9a0
+                        x25 = 0x86cb40
+                        x24 = 0x86d000
+                        while (true) {
+                            w8 = (byte) [x19]
+                            x9 = [x19 + 0x10]
+                            v = w8 & 1
+                            csinc x0, x9, x19, ne
+                            try { // cleanup at 0x0044b120
+                                0x6cbc74 (0x100b70003, x1, x2, x3)
+                                0x6f892c (0x100b70003, x1, x2, x3) // try.11226.4489d4.to
+                            x8 = 0x86cb18
+                            ldarb w8, [x8]
+                            if (w8 != 0) {
+                                goto loc_0x00449568;
+                            } else {
+                                x0 = 0x86cb18
+                                0x7508d4 (0x86cb18, x1, x2, x3)
+                                if (!(!w0)) {
+                                    0x44f5c0 (0x86cb18, x1, x2, x3) // try.11234.4489d4.from
+                                        x0 = 0x86d130
+                                        0x44f644 (0x86d130, x1, x2, x3) // try.11234.4489d4.to
+                                    x8 = 0x86cb10
+                                    [x8] + 8 = x0
+                                    x0 = x8
+                                    0x750a04 (0x86cb18, x1, x2, x3)
+                                }
+                                loc_0x00449568:
+                                // CODE XREF from fcn.004489d4 @ 0x4497d8(x)
+                                w8 = (byte) [x19 + 0x30]
+                                x9 = 0x86c000
+                                w10 = (byte) [x19 + 0x18]
+                                x0 = [x9 + 0xb10]
+                                x9 = [x19 + 0x40] // elf_phdr
+                                x11 = x19 + 0x31
+                                v = w8 & 1
+                                x8 = [x19 + 0x28] // elf_shdr
+                                x1 = (eq)? x11 : x9
+                                x9 = x19 + 0x19
+                                v = w10 & 1
+                                x2 = (eq)? x9 : x8
+                                try { // cleanup at 0x0044b104
+                                    0x6f6928 (x0, 0x31, 0x19, x3) // try.11227.4489d4.to
+                                x8 = 0x86cb30
+                                ldarb w8, [x8]
+                                if (w8 == 0) {
+                                    x0 = 0x86cb30
+                                    0x7508d4 (0x86cb30, 0x31, 0x19, x3)
+                                    if (!(!w0)) {
+                                        try { // cleanup at 0x0044af5c
+                                            0x44f678 (0x86cb30, 0x31, 0x19, x3) // try.11235.4489d4.to
+                                        x22 = 0x86cb28
+                                        x26 = x22 + 0x71c
+                                        x0 = x26
+                                        0x44f828 (0x86d244, 0x31, 0x19, x3)
+                                        x0 = x22
+                                        [x0] + 8 = x26
+                                        0x750a04 (0x86cb30, 0x31, 0x19, x3)
+                                    }
+                                }
+                                // CODE XREF from fcn.004489d4 @ 0x449810(x)
+                                x9 = 0x86c000
+                                w8 = (byte) [x19 + 0x60]
+                                x0 = [x9 + 0xb28]
+                                if (!(!w8)) {
+                                    x8 = x25 + 8
+                                    x22 = x25
+                                    ldarb w9, [x8]
+                                    if (w9 == 0) {
+                                        [sp] = x0
+                                        x0 = x8
+                                        0x7508d4 (0x86cb48, 0x31, 0x19, x3)
+                                        if (!(!w0)) {
+                                            try { // cleanup at 0x0044af6c
+                                                0x44f88c (0x86cb48, 0x31, 0x19, x3)
+                                                x0 = 0x86d1e1
+                                                0x44f96c (0x86d1e1, 0x31, 0x19, x3) // try.11228.4489d4.to
+                                            } cleanup { // try 0x004495dc..0x004495ec
+                                                x19 = x0
+                                                x0 = 0x86cb48
+                                                goto loc_0x00449874;
+                                            }
+                                            x8 = x0
+                                            x0 = x25
+                                            x22 = x25
+                                            [x0] + 8 = x8
+                                        } else {
+                                            x22 = x25
+                                        }
+                                        goto loc_0x00449880;
+                                    }
+                                } else {
+                                    x22 = 0x86cb58
+                                    x8 = x22 + 8
+                                    ldarb w9, [x8]
+                                    if (w9 == 0) {
+                                        [sp] = x0
+                                        x0 = x8
+                                        0x7508d4 (0x86cb60, 0x31, 0x19, x3)
+                                        if (!(!w0)) {
+                                            try { // cleanup at 0x0044af4c
+                                                0x44fa4c (0x86cb60, 0x31, 0x19, x3) // try.11237.4489d4.to
+                                            } cleanup { // try 0x0044985c..0x00449860
+                                                x19 = x0
+                                                x0 = 0x86cb60
+                                            }
+                                            x26 = x22 + 0x6ad
+                                            x0 = x26
+                                            0x44fbe8 (0x86d205, 0x31, 0x19, x3)
+                                            x0 = x22
+                                            [x0] + 8 = x26
+                                            loc_0x00449874:
+                                            // CODE XREF from fcn.004489d4 @ 0x4495fc(x)
+                                            0x750a04 (0x86cb60, 0x31, 0x19, x3)
+                                        }
+                                        loc_0x00449880:
+                                        // CODE XREF from fcn.004489d4 @ 0x449878(x)
+                                        x0 = [sp]
+                                    }
+                                }
+                                // CODE XREF from fcn.004489d4 @ 0x449884(x)
+                                (x9, 2) = 3
+                                x1 = [x22]
+                                x8 -= x9
+                                x8 = x8 >> 5
+                                x2 = x8 * x27
+                                try { // cleanup at 0x0044b108
+                                    0x6f65c4 (x0, x1, 0x3333333333333330, x3) // try.11229.4489d4.to
+                                } cleanup { // try 0x00449628..0x0044962c
+                                }
+                                ldarb w8, [x23]
+                                x22 = x24
+                                if (w8 == 0) {
+                                    x0 = x23
+                                    0x7508d4 (0x86cb78, x1, 0x3333333333333330, x3)
+                                    if (!(!w0)) {
+                                        try { // cleanup at 0x0044af3c
+                                            0x44fc40 (0x86cb78, x1, 0x3333333333333330, x3) // try.11236.4489d4.to
+                                        x22 = 0x86cb70
+                                        x26 = x22 + 0x81b
+                                        x0 = x26
+                                        0x44fe38 (0x86d38b, x1, 0x3333333333333330, x3)
+                                        x0 = x22
+                                        [x0] + 8 = x26
+                                        0x750a04 (0x86cb78, x1, 0x3333333333333330, x3)
+                                        x22 = x24
+                                    }
+                                }
+                                // CODE XREF from fcn.004489d4 @ 0x449848(x)
+                                x26 = [x21 + 0xb70]
+                                try { // cleanup at 0x0044b118
+                                    0x4a5400 (x0, x1, 0x3333333333333330, x3)
+                                    s1 = s0
+                                    s0 = -1.00000000
+                                    x0 = x26
+                                    w1 = 0
+                                    0x46402c (x0, x1, 0x3333333333333330, x3) // try.11230.4489d4.to
+                                } cleanup { // try 0x0044963c..0x00449654
+                                }
+                                if (w0 != 0) {
+                                    try { // cleanup at 0x0044b120
+                                        x0 = sp + 0x210
+                                        x1 = x19
+                                        0x42a024 (0x10077c70, x1, 0x3333333333333330, x3) // try.11231.4489d4.to
+                                    x8 = 0x85ffc8
+                                    x0 = [x8]
+                                    if (!(!x0)) {
+                                        try { // cleanup at 0x0044b0d4
+                                            0x54bb30 (x0, x1, 0x3333333333333330, x3) // try.11232.4489d4.to
+                                    }
+                                    } cleanup { // try 0x00449674..0x00449678
+                                        x19 = x0
+                                        x0 = sp + 0x210
+                                        0x291690 (0x10078210, x1, x2, x3)
+                                    }
+                                    x1 = sp + 0x210
+                                    x0 = 0x86dc78
+                                    [x20 + 0xa8] = 0
+                                    0x42d304 (0x86dc78, 0x10077c70, 0x3333333333333330, x3)
+                                    w8 = (byte) [x20 + 0x8d8]
+                                    x9 = 0x83c000
+                                    w10 = -1
+                                    [x9 + 0x588] = w10
+                                    w9 = 1
+                                    [x20] = w9
+                                    if (w8 == 0) {
+                                        x8 = 0x86d000
+                                        [x8 + 0x278] = (half) 0
+                                        w8 = (byte) [x22 + 0x290]
+                                        if (w8 != 0) {
+                                            goto loc_0x004496b8;
+                                        } else {
+                                            goto loc_0x0044972c;
+                                        }
+                                    } else {
+                                        x9 = 0x86d280
+                                        x8 = [x9 + 8]
+                                        [x8] = (byte) 0
+                                        [x9] = 0
+                                        w8 = (byte) [x22 + 0x290]
+                                        if (w8 == 0) {
+                                            loc_0x0044972c:
+                                            [x22 + 0x290] = (half) 0
+                                            x22 = [var_278h]
+                                            if (!(!x22)) {
+                                                goto loc_0x00449738;
+                                            } else {
+                                                goto loc_0x004496d4;
+                                            }
+                                        } else {
+                                            loc_0x004496b8:
+                                            x9 = 0x86d298
+                                            x8 = [x9 + 8]
+                                            [x8] = (byte) 0
+                                            [x9] = 0
+                                            x22 = [var_278h]
+                                            if (!(x22)) {
+                                                loc_0x004496d4:
+                                                w8 = (byte) [var_258h]
+                                                if (w8 == 0) {
+                                                    goto loc_0x004496dc;
+                                                } else {
+                                                    goto loc_0x00449770;
+                                                }
+                                            } else {
+                                                loc_0x00449738:
+                                                x26 = [var_280h]
+                                                x0 = x22
+                                                v = x26 - x22
+                                                if (x26 != x22) {
+                                                    do {
+                                                        x26 -= 0xa0
+                                                        x0 = x26
+                                                        0x29175c (0xffffffffffffff60, 0x10077c70, 0x3333333333333330, x3)
+                                                        v = x26 - x22
+                                                    } while (x26 - x22);
+                                                    x0 = [var_278h]
+                                                }
+                                                [var_280h] = x22
+                                                0x76ac1c (x0, 0x10077c70, 0x3333333333333330, x3)
+                                                w8 = (byte) [var_258h]
+                                                if (w8 != 0) {
+                                                    loc_0x00449770:
+                                                    x0 = [var_268h]
+                                                    0x76ac1c (x0, 0x10077c70, 0x3333333333333330, x3)
+                                                    w8 = (byte) [var_240h]
+                                                    if (w8 != 0) {
+                                                        goto loc_0x00449780;
+                                                    } else {
+                                                        goto loc_0x004496e4;
+                                                    }
+                                                } else {
+                                                    loc_0x004496dc:
+                                                    w8 = (byte) [var_240h]
+                                                    if (w8 == 0) {
+                                                        loc_0x004496e4:
+                                                        w8 = (byte) [var_228h]
+                                                        if (w8 == 0) {
+                                                            goto loc_0x004496ec;
+                                                        } else {
+                                                            goto loc_0x00449790;
+                                                        }
+                                                    } else {
+                                                        loc_0x00449780:
+                                                        x0 = [var_250h]
+                                                        0x76ac1c (x0, 0x10077c70, 0x3333333333333330, x3)
+                                                        w8 = (byte) [var_228h]
+                                                        if (w8 != 0) {
+                                                            loc_0x00449790:
+                                                            x0 = [var_238h]
+                                                            0x76ac1c (x0, 0x10077c70, 0x3333333333333330, x3)
+                                                            w8 = (byte) [var_210h]
+                                                            if (w8 == 0) {
+                                                            } else {
+                                                                goto loc_0x004496f4;
+                                                            }
+                                                        } else {
+                                                            loc_0x004496ec:
+                                                            w8 = (byte) [var_210h]
+                                                            if (w8 != 0) {
+                                                                loc_0x004496f4:
+                                                                x0 = [var_220h]
+                                                                0x76ac1c (x0, 0x10077c70, 0x3333333333333330, x3) // try.11233.4489d4.from
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                try { // cleanup at 0x0044b120
+                                    // CODE XREF from fcn.004489d4 @ 0x4497a0(x)
+                                    0x6cc130 (x0, x1, 0x3333333333333330, x3) // try.11233.4489d4.to
+                                } // end try
+                                x19 += 0x80
+                                v = x19 - x28
+                                if (x19 - x28) {
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                        // CODE XREF from fcn.004489d4 @ 0x44970c(x)
+                        x19 = [var_3c0h]
+                        x23 = [var_3c8h]
+                        v = x19 - x23
+                        if (x19 != x23) {
+                            x20 = 0x86d120
+                            x21 = 0x86d190
+                            x24 = 0x86d118
+                            x25 = 0x86d000
+                            while (true) {
+                                // CODE XREF from fcn.004489d4 @ 0x4498b4(x)
+                                ldarb w8, [x20]
+                                if (w8 != 0) {
+                                    goto loc_0x004498cc;
+                                } else {
+                                    x0 = x20
+                                    0x7508d4 (0x86d120, x1, 0x3333333333333330, x3)
+                                    if (!(!w0)) {
+                                        0x457560 (0x86d120, x1, 0x3333333333333330, x3) // try.11238.4489d4.from
+                                        try { // cleanup at 0x0044aefc
+                                            x0 = x21
+                                            0x4575f0 (0x86d190, x1, 0x3333333333333330, x3) // try.11238.4489d4.to
+                                        } cleanup { // try 0x0044992c..0x00449934
+                                            x19 = x0
+                                            x0 = 0x86d120
+                                        }
+                                        x8 = x24
+                                        [x8] + 8 = x0
+                                        x0 = x8
+                                        0x750a04 (0x86d120, x1, 0x3333333333333330, x3)
+                                    }
+                                    loc_0x004498cc:
+                                    // CODE XREF from fcn.004489d4 @ 0x449944(x)
+                                    x22 = [x25 + 0x118]
+                                    x0 = strlen (x22)
+                                    w8 = (byte) [x19]
+                                    x9 = [x19 + 8]
+                                    x10 = x8 >> 1
+                                    v = w8 & 1
+                                    x9 = (eq)? x10 : x9
+                                    v = x0 - x9
+                                    if (!(x0 - x9)) {
+                                        x2 = x0
+                                        v = x0 + 1
+                                        if (x0 + 1) {
+                                            x9 = [x19 + 0x10]
+                                            v = w8 & 1
+                                            x1 = x22
+                                            csinc x0, x9, x19, ne
+                                            x0 = memcmp (x0, x1, 0)
+                                            if (!(w0)) {
+                                                goto loc_0x00449918;
+                                            } else {
+                                                goto loc_0x004498b8;
+                                            }
+                                        } else {
+                                            goto loc_0x0044a4c4;
+                                        }
+                                    } else {
+                                        loc_0x004498b8:
+                                        x19 += 0x80
+                                        v = x19 - x23
+                                        if (x19 != x23) {
+                                            continue;
+                                        } else {
+                                            goto loc_0x00449948;
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            goto loc_0x00449958;
+                        }
+                    } else {
+                        loc_0x00449958:
+                        x8 = 0x86cb90
+                        ldarb w8, [x8]
+                        if (w8 == 0) {
+                            x0 = 0x86cb90
+                            0x7508d4 (0x86cb90, x1, x2, x3)
+                            if (!(!w0)) {
+                                try { // cleanup at 0x0044ae1c
+                                    0x44fe64 (0x86cb90, x1, x2, x3) // try.11303.4489d4.to
+                                x19 = 0x86cb88
+                                x20 = x19 + 0xbd5
+                                x0 = x20
+                                0x4500b8 (0x86d75d, x1, x2, x3)
+                                [x19] + 8 = x20
+                                x0 = x19
+                                0x750a04 (0x86cb90, x1, x2, x3)
+                            }
+                        }
+                        // CODE XREF from fcn.004489d4 @ 0x44a798(x)
+                        x8 = 0x86c000
+                        x19 = [x8 + 0xb88]
+                        try { // cleanup at 0x0044b0a4
+                            0x4a5400 (x0, x1, x2, x3)
+                            s1 = s0
+                            s0 = -1.00000000
+                            x0 = x19
+                            w1 = 0
+                            0x46402c (x0, x1, x2, x3) // try.11239.4489d4.to
+                        } cleanup { // try 0x00449970..0x00449988
+                        }
+                        if (w0 != 0) {
+                            try { // cleanup at 0x0044b020
+                                x8 = sp + 0x190
+                                0x42d81c (x0, x1, x2, x3) // try.11241.4489d4.from
+                                } cleanup { // try 0x0044998c..0x00449994
+                            }
+                            try { // cleanup at 0x0044b010
+                                x0 = sp + 0x190
+                                0x44b184 (0x10077bf0, x1, x2, x3) // try.11241.4489d4.to
+                            } cleanup { // try 0x00449994..0x0044999c
+                                x19 = x0
+                                x0 = sp + 0x190
+                                0x291690 (0x10078190, x1, x2, x3)
+                            }
+                            x0 = sp + 0x190
+                            0x291690 (0x10077bf0, x1, x2, x3)
+                        }
+                        goto loc_0x00448e5c;
+                    }
+                }
+            }
+        }
+    } else {
+        x8 = 0x86c9d8
+        ldarb w8, [x8]
+        if (w8 == 0) {
+            x0 = 0x86c9d8
+            0x7508d4 (0x86c9d8, 0x70d8d, x2, x3)
+            if (!(!w0)) {
+                try { // cleanup at 0x0044aeac
+                    0x44d44c (0x86c9d8, 0x70d8d, x2, x3) // try.11295.4489d4.to
+                } cleanup { // try 0x0044a36c..0x0044a370
+                    x19 = x0
+                    x0 = 0x86c9d8
+                }
+                x8 = 0x86d000
+                w9 = (byte) [x8 + 0xc14]
+                x8 = 0x86dbc0
+                if (!(!w9)) {
+                    s0 = [x8 + 0x50]
+                    x9 = 0x5d000
+                    [x8 + 0x54] = (byte) 0
+                    q1 = [x9 + 0x110]
+                    x9 = 0x65000
+                    ushll v0.8h, v0.8b, 0
+                    d4 = [x9 + 0x9e8]
+                    (q2, 2) = 3
+                    (q5, 2) = 3
+                    v0.8b ^= v4.8b
+                    q4 = [x8 + 0x40]
+                    v2.16b ^= v1.16b // "L"
+                    v3.16b ^= v1.16b // "L"
+                    v5.16b ^= v1.16b // "L"
+                    v6.16b ^= v1.16b // "L"
+                    v1.16b = v4.16b ^ v1.16b
+                    xtn v0.8b, v0.8h
+                    stp q2, q3, [x8]
+                    [x8 + 0x20] = (q5, 2)
+                    [x8 + 0x40] = q1
+                    [x8 + 0x50] = s0
+                }
+                x0 = 0x86c9d0
+                [x0] + 8 = x8
+                0x750a04 (0x86c9d8, 0x70d8d, x2, x3)
+            }
+        }
+        // CODE XREF from fcn.004489d4 @ 0x44a3e8(x)
+        x8 = 0x86c000
+        x0 = [x8 + 0x9d0]
+        try { // cleanup at 0x0044b0e4
+            w1 = 1
+            0x4a58f4 (x0, 0x1, x2, x3) // try.11196.4489d4.to
+        } cleanup { // try 0x00448be8..0x00448bf0
+        }
+        loc_0x00448e5c:
+        } // end try
+        // CODE XREFS from fcn.004489d4 @ 0x448bf0(x), 0x448c1c(x), 0x4492ec(x), 0x4499a4(x), 0x44a1f8(x)
+        w8 = (byte) [var_458h]
+        if (w8 != 0) {
+            x0 = [var_468h]
+            0x76ac1c (x0, 0x1, x2, x3)
+        }
+        x20 = [var_440h]
+        if (!(!x20)) {
+            x19 = [var_448h]
+            x0 = x20
+            v = x19 - x20
+            if (x19 != x20) {
+                do {
+                    x19 -= 0xa0
+                    x0 = x19
+                    0x29175c (0xffffffffffffff60, 0x1, x2, x3)
+                    v = x19 - x20
+                } while (x19 - x20);
+                x0 = [var_440h]
+            }
+            [var_448h] = x20
+            0x76ac1c (x0, 0x1, x2, x3)
+        }
+        w8 = (byte) [var_420h]
+        if (w8 == 0) {
+            w8 = (byte) [var_408h]
+            if (w8 == 0) {
+                goto loc_0x00448eb4;
+            } else {
+                goto loc_0x00448ee0;
+            }
+        } else {
+            x0 = [var_430h]
+            0x76ac1c (x0, 0x1, x2, x3)
+            w8 = (byte) [var_408h]
+            if (w8 != 0) {
+                loc_0x00448ee0:
+                x0 = [var_418h]
+                0x76ac1c (x0, 0x1, x2, x3)
+                w8 = (byte) [var_3f0h]
+                if (w8 != 0) {
+                    goto loc_0x00448ef0;
+                } else {
+                    goto loc_0x00448ebc;
+                }
+            } else {
+                loc_0x00448eb4:
+                w8 = (byte) [var_3f0h]
+                if (w8 == 0) {
+                    loc_0x00448ebc:
+                    w8 = (byte) [var_3d8h]
+                    if (w8 == 0) {
+                        goto loc_0x00448ec4;
+                    } else {
+                        goto loc_0x00448f00;
+                    }
+                } else {
+                    loc_0x00448ef0:
+                    x0 = [var_400h]
+                    0x76ac1c (x0, 0x1, x2, x3)
+                    w8 = (byte) [var_3d8h]
+                    if (w8 != 0) {
+                        loc_0x00448f00:
+                        x0 = [var_3e8h]
+                        0x76ac1c (x0, 0x1, x2, x3)
+                        x20 = [var_3c0h]
+                        if (!(!x20)) {
+                            goto loc_0x00448f10;
+                        }
+                    } else {
+                        loc_0x00448ec4:
+                        x20 = [var_3c0h]
+                        if (!(x20)) {
+                        } else {
+                            loc_0x00448f10:
+                            x19 = [var_3c8h]
+                            x0 = x20
+                            v = x19 - x20
+                            if (x19 != x20) {
+                                do {
+                                    x19 -= 0x80
+                                    x0 = x19
+                                    0x291690 (0xffffffffffffff80, 0x1, x2, x3)
+                                    v = x19 - x20
+                                } while (x19 - x20);
+                                x0 = [var_3c0h]
+                            }
+                            [var_3c8h] = x20
+                            0x76ac1c (x0, 0x1, x2, x3)
+                        }
+                    }
+                }
+            }
+        }
+        // CODE XREF from fcn.004489d4 @ 0x448ecc(x)
+        x8 = [[var_8h] + 0x28]
+        x9 = [x29 -0x18] // elf_shdr
+        v = x8 - x9
+        if (!(x8 - x9)) {
+            sp += 0x540
+            (x20, 2) = 3
+            (x22, 2) = 3
+            (x24, 2) = 3
+            (x26, 2) = 3
+            (x28, 2) = 3
+            (x29, 2) = 3  // sp
+        } else {
+            loc_0x0044b148:
+            __stack_chk_fail ()
+            return x0;
+        }
+    }
+    loc_0x00449948:
+    x19 = x23
+    loc_0x0044994c:
+    // CODE XREF from fcn.004489d4 @ 0x449918(x)
+    x8 = [var_3c8h]
+    v = x19 - x8
+    if (!(x19 - x8)) {
+        goto loc_0x00449958;
+    }
+    goto loc_0x00448e5c;
+    loc_0x0044a4c4:
+    x8 = [[var_8h] + 0x28]
+    x9 = [x29 -0x18] // elf_shdr
+    v = x8 - x9
+    if (!(x8 - x9)) {
+        try { // catch at 0x0044b0cc
+            x0 = x19
+            0x1e4a70 (x0, x1, x2, x3) // try.11298.4489d4.to
+            goto loc_0x0044a4e0;
+    } else {
+        goto loc_0x0044b148;
+    }
+    loc_0x00449918:
+    goto loc_0x0044994c;
+    cleanup { // try 0x00448a28..0x00448a34
+    }
+    loc_0x0044b120:
+    cleanup { // try 0x00449550..0x00449558
+        // XREFS(55)
+        x19 = x0
+    }
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    loc_0x0044af88:
+    // XREFS(31)
+    0x750aac (x0, x1, x2, x3)
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    cleanup { // try 0x00448c38..0x00448c40
+        goto loc_0x0044b120;
+    }
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    loc_0x0044b0d0:
+    cleanup { // try 0x00448e54..0x00448e5c
+        goto loc_0x0044b120;
+    }
+    goto loc_0x0044b120;
+    cleanup { // try 0x00449094..0x0044909c
+        goto loc_0x0044b120;
+    }
+    goto loc_0x0044b120;
+    loc_0x0044b04c:
+    cleanup { // try 0x0044910c..0x00449114
+        // CODE XREF from fcn.004489d4 @ 0x44b030(x)
+        x19 = x0
+    }
+    goto loc_0x0044b050;
+    if (w8 != 0) {
+        x0 = [var_328h]
+        0x76ac1c (x0, x1, x2, x3)
+    }
+    goto loc_0x0044b050;
+    goto loc_0x0044b04c;
+    loc_0x0044b000:
+    cleanup { // try 0x00449238..0x0044923c
+        x19 = x0
+        x0 = sp + 0x290
+        0x291690 (0x10078290, x1, x2, x3)
+        goto loc_0x0044b050;
+    }
+    cleanup { // try 0x004492a8..0x004492b0
+        goto loc_0x0044b120;
+    }
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    cleanup { // try 0x0044931c..0x00449328
+        goto loc_0x0044b120;
+    }
+    cleanup { // try 0x00449340..0x0044934c
+        goto loc_0x0044b120;
+    }
+    cleanup { // try 0x00449364..0x00449370
+        goto loc_0x0044b120;
+    }
+    cleanup { // try 0x00449388..0x00449394
+        goto loc_0x0044b120;
+    }
+    cleanup { // try 0x004493ac..0x004493b4
+        goto loc_0x0044b120;
+    }
+    goto loc_0x0044b120;
+    cleanup { // try 0x00449598..0x0044959c
+        goto loc_0x0044b120;
+    }
+    goto loc_0x0044af88;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b124;
+    cleanup { // try 0x004497b8..0x004497c4
+        x19 = x0
+        x0 = 0x86cb18
+    }
+    goto loc_0x0044af88;
+    cleanup { // try 0x004497ec..0x004497f0
+        x19 = x0
+        x0 = 0x86cb30
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x00449820..0x00449824
+        x19 = x0
+        x0 = 0x86cb78
+        goto loc_0x0044af88;
+    }
+    goto loc_0x0044af88;
+    goto loc_0x0044af88;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044af88;
+    goto loc_0x0044b120;
+    cleanup { // try 0x00449c94..0x00449ca0
+        x19 = x0
+        x0 = 0x86cd88
+        goto loc_0x0044af88;
+    }
+    goto loc_0x0044af88;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b124;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044b120;
+    goto loc_0x0044af88;
+    cleanup { // try 0x0044a2c4..0x0044a2c8
+        x19 = x0
+        x0 = 0x86ca20
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044a2fc..0x0044a300
+        x19 = x0
+        x0 = 0x86ca58
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044a334..0x0044a338
+        x19 = x0
+        x0 = 0x86ca70
+        goto loc_0x0044af88;
+    }
+    goto loc_0x0044af88;
+    cleanup { // try 0x0044a3fc..0x0044a400
+        x19 = x0
+        x0 = 0x86ca38
+        goto loc_0x0044af88;
+    }
+    goto loc_0x0044af88;
+    goto loc_0x0044b0d0;
+    goto loc_0x0044af88;
+    goto loc_0x0044af88;
+    cleanup { // try 0x0044a644..0x0044a648
+        x19 = x0
+        x0 = 0x86cba8
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044a73c..0x0044a740
+        x19 = x0
+        x0 = 0x86cad0
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044a774..0x0044a778
+        x19 = x0
+        x0 = 0x86cb90
+        goto loc_0x0044af88;
+    }
+    goto loc_0x0044af88;
+    goto loc_0x0044af88;
+    cleanup { // try 0x0044a8fc..0x0044a900
+        x19 = x0
+        x0 = 0x86cc08
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044a934..0x0044a944
+        x19 = x0
+        x0 = 0x86cc98
+        goto loc_0x0044af88;
+    }
+    goto loc_0x0044af88;
+    goto loc_0x0044af88;
+    cleanup { // try 0x0044abf4..0x0044ac00
+        x19 = x0
+        x0 = 0x86cd70
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044ac2c..0x0044ac38
+        x19 = x0
+        x0 = 0x86d060
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044ac60..0x0044ac64
+        x19 = x0
+        x0 = 0x86d090
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044ac98..0x0044ac9c
+        x19 = x0
+        x0 = 0x86d0c0
+        goto loc_0x0044af88;
+    }
+    cleanup { // try 0x0044ace4..0x0044acf0
+        x19 = x0
+        x0 = 0x86cae8
+        0x750aac (0x86cae8, x1, x2, x3)
+        goto loc_0x0044b050;
+    }
+    goto loc_0x0044b000;
+                                                                                            } // end try
+                                                                                        } // end try
+                                                                                    } // end try
+                                                                                } // end try
+                                                                            } // end try
+                                                                        } // end try
+                                                                    } // end try
+                                                                } // end try
+                                                            } // end try
+                                                        } // end try
+                                                    } // end try
+                                                } // end try
+                                            } // end try
+                                        } // end try
+                                    } // end try
+                                } // end try
+                            } // end try
+                        } // end try
+                    } // end try
+                } // end try
+            } // end try
+        } // end try
+    } // end try
+}
+

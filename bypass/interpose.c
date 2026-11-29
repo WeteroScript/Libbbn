@@ -58,7 +58,7 @@ static int g_log_head = 0;
 static int g_log_count = 0;
 static pthread_mutex_t g_log_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-static void bypass_log(const char *fmt, ...) {
+void bypass_log(const char *fmt, ...) {
     char tmp[BYPASS_LOG_LINE_MAX];
     va_list ap;
     va_start(ap, fmt);

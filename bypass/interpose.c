@@ -274,6 +274,86 @@ int __xstat(int ver, const char *pathname, struct stat *statbuf) {
 #endif
 
 /* ------------------------------------------------------------------ */
+/* Directory scanning — hide our library from filesystem scanners     */
+/* Protection scans directories like !NEIZZIR/Modules or Custom/modules
+ * for foreign .so files. We filter out our library name from readdir
+ * results so the launcher never sees it.                            */
+
+#define MAX_FILTERED_DIRS 16
+
+static DIR *g_filtered_dirs[MAX_FILTERED_DIRS];
+static int g_filtered_dir_count = 0;
+
+static int is_filtered_dir(DIR *dirp) {
+    for (int i = 0; i < g_filtered_dir_count; i++)
+        if (g_filtered_dirs[i] == dirp) return 1;
+    return 0;
+}
+
+static void add_filtered_dir(DIR *dirp) {
+    if (g_filtered_dir_count < MAX_FILTERED_DIRS && dirp)
+        g_filtered_dirs[g_filtered_dir_count++] = dirp;
+}
+
+static void remove_filtered_dir(DIR *dirp) {
+    for (int i = 0; i < g_filtered_dir_count; i++) {
+        if (g_filtered_dirs[i] == dirp) {
+            g_filtered_dirs[i] = g_filtered_dirs[--g_filtered_dir_count];
+            break;
+        }
+    }
+}
+
+static int is_hidden_name(const char *name) {
+    if (!name) return 0;
+    if (strstr(name, "native")) return 1;
+    if (strstr(name, "kolson-bypass")) return 1;
+    if (strstr(name, "kolson-bypass")) return 1;
+    return 0;
+}
+
+typedef DIR *(*opendir_t)(const char *);
+static opendir_t real_opendir;
+
+DIR *opendir(const char *name) {
+    if (!real_opendir) real_opendir = (opendir_t)real_dlsym_next("opendir");
+    DIR *dirp = real_opendir(name);
+    if (!dirp) return NULL;
+
+    /* Mark directories the protection scans for foreign libraries */
+    if (name && (strstr(name, "!NEIZZIR/Modules") ||
+                 strstr(name, "Custom/modules") ||
+                 strstr(name, "Modules") ||
+                 strstr(name, "lib"))) {
+        add_filtered_dir(dirp);
+    }
+    return dirp;
+}
+
+typedef struct dirent *(*readdir_t)(DIR *);
+static readdir_t real_readdir;
+
+struct dirent *readdir(DIR *dirp) {
+    if (!real_readdir) real_readdir = (readdir_t)real_dlsym_next("readdir");
+    struct dirent *entry;
+    while ((entry = real_readdir(dirp)) != NULL) {
+        if (is_filtered_dir(dirp) && is_hidden_name(entry->d_name))
+            continue; /* skip our library files */
+        return entry;
+    }
+    return NULL;
+}
+
+typedef int (*closedir_t)(DIR *);
+static closedir_t real_closedir;
+
+int closedir(DIR *dirp) {
+    if (!real_closedir) real_closedir = (closedir_t)real_dlsym_next("closedir");
+    remove_filtered_dir(dirp);
+    return real_closedir(dirp);
+}
+
+/* ------------------------------------------------------------------ */
 /* fgets — filter /proc/self/maps lines that mention our library      */
 
 typedef char *(*fgets_t)(char *, int, FILE *);

@@ -28,6 +28,7 @@ static void *(*real_jni_onload)(void *);
 static int (*real_client_check)(void);
 static int (*real_neizzir_login)(void);
 static int (*real_neizzir_ping)(void);
+static int (*real_launcher_check)(void);
 
 /* ------------------------------------------------------------------ */
 /* Detours                                                            */
@@ -58,6 +59,13 @@ static int detour_neizzir_ping(void) {
 /* Protection init: no-op. */
 static int detour_protection_init(void) {
     return 0;
+}
+
+/* Launcher protection check: the function inside libkolson.so that scans
+ * /proc/self/maps for foreign libraries (e.g. our bypass .so) and shows
+ * "Удалите сторонние библиотеки". Return "clean" so the launcher passes. */
+static int detour_launcher_check(void) {
+    return 1; /* protected: no foreign libraries detected */
 }
 
 /* ------------------------------------------------------------------ */
@@ -102,6 +110,7 @@ static void *delayed_hook_thread(void *arg) {
             rc |= install_hook(base, KOLSON_VA_CLIENT_CHECK,       (void *)detour_client_check,   (void **)&real_client_check);
             rc |= install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
             rc |= install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
+            rc |= install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
             fprintf(stderr, "[bypass] delayed install on libkolson.so base=%p rc=%d\n", base, rc);
             hooks_installed = 1;
             break;
@@ -122,6 +131,7 @@ int kolson_bypass_install(void) {
         rc |= install_hook(base, KOLSON_VA_CLIENT_CHECK,       (void *)detour_client_check,   (void **)&real_client_check);
         rc |= install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
         rc |= install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
+        rc |= install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
         hooks_installed = 1;
         fprintf(stderr, "[bypass] installed on libkolson.so base=%p rc=%d\n", base, rc);
         return rc;

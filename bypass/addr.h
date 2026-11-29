@@ -24,6 +24,13 @@
 #define KOLSON_VA_NEIZZIR_LOGIN       0x0ULL   /* neizzir dm login check  (verify) */
 #define KOLSON_VA_NEIZZIR_PING        0x0ULL   /* neizzir dm heartbeat     (verify) */
 
+/* Launcher protection: the check inside libkolson.so that scans /proc/self/maps
+ * for foreign libraries (e.g. our bypass .so) and shows "Удалите сторонние
+ * библиотеки". Find the function that does this scan in your disassembler —
+ * look for xrefs to the string or to /proc/self/maps open/read code — and put
+ * its VA here. */
+#define KOLSON_VA_LAUNCHER_CHECK      0x0ULL   /* verify in disasm */
+
 /* Globals used by protection (XOR-decoded state, init flags). Verify addresses
  * from the .bss/.data dump in elf.txt + your disassembly. */
 #define KOLSON_VA_GLOBAL_INIT_FLAG    0x0ULL   /* e.g. DAT_00960858 */

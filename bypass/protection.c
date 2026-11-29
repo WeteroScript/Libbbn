@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <string.h>
+#include <pthread.h>
+#include <unistd.h>
 
 #include "addr.h"
 #include "arch_arm64.h"
@@ -12,9 +14,10 @@ void *kolson_bypass_base;
  * protection.c — inline neutralization of libkolson.so's internal protection
  * functions.
  *
- * Installer resolves libkolson.so base from /proc/self/maps and installs
- * inline hooks via kh_hook. Returns -1 if libkolson.so is not found — the
- * constructor ignores this, so the process never crashes from a missing base.
+ * Installer resolves libkolson.so base from /proc/self/maps. Because the
+ * bypass library may be loaded before libkolson.so, the installer starts a
+ * background thread that polls /proc/self/maps and installs hooks as soon as
+ * libkolson.so appears.
  *
  * Detours return "all clear" (1) for check functions, 0 for init, JNI_VERSION
  * for JNI_OnLoad.
@@ -29,7 +32,9 @@ static int (*real_neizzir_ping)(void);
 /* ------------------------------------------------------------------ */
 /* Detours                                                            */
 
-/* JNI_OnLoad: return a valid JNI version so the VM keeps the library loaded. */
+/* JNI_OnLoad of libkolson.so: return a valid JNI version and do NOT execute
+ * the original protection initialization. This prevents the library's own
+ * protection from starting up at all. */
 static void *detour_jni_onload(void *env) {
     (void)env;
     return (void *)(uintptr_t)0x00010006ULL; /* JNI_VERSION_1_6 */
@@ -82,21 +87,51 @@ static int install_hook(void *base, uint64_t va, void *detour, void **orig) {
     return kh_hook(target, detour, orig);
 }
 
-int kolson_bypass_install(void) {
-    void *base = resolve_base("libkolson.so");
-    if (!base) {
-        fprintf(stderr, "[bypass] libkolson.so not found in /proc/self/maps\n");
-        return -1;
+static int hooks_installed = 0;
+
+static void *delayed_hook_thread(void *arg) {
+    (void)arg;
+    for (int i = 0; i < 100; i++) { /* up to ~20 seconds */
+        usleep(200000); /* 200 ms */
+        void *base = resolve_base("libkolson.so");
+        if (base) {
+            kolson_bypass_base = base;
+            int rc = 0;
+            rc |= install_hook(base, KOLSON_VA_JNI_ONLOAD,        (void *)detour_jni_onload,   (void **)&real_jni_onload);
+            rc |= install_hook(base, KOLSON_VA_PROTECTION_INIT,    (void *)detour_protection_init, NULL);
+            rc |= install_hook(base, KOLSON_VA_CLIENT_CHECK,       (void *)detour_client_check,   (void **)&real_client_check);
+            rc |= install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
+            rc |= install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
+            fprintf(stderr, "[bypass] delayed install on libkolson.so base=%p rc=%d\n", base, rc);
+            hooks_installed = 1;
+            break;
+        }
     }
-    kolson_bypass_base = base;
+    return NULL;
+}
 
-    int rc = 0;
-    rc |= install_hook(base, KOLSON_VA_JNI_ONLOAD,        (void *)detour_jni_onload,   (void **)&real_jni_onload);
-    rc |= install_hook(base, KOLSON_VA_PROTECTION_INIT,    (void *)detour_protection_init, NULL);
-    rc |= install_hook(base, KOLSON_VA_CLIENT_CHECK,       (void *)detour_client_check,   (void **)&real_client_check);
-    rc |= install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
-    rc |= install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
+int kolson_bypass_install(void) {
+    if (hooks_installed) return 0;
 
-    fprintf(stderr, "[bypass] installed on libkolson.so base=%p\n", base);
-    return rc;
+    void *base = resolve_base("libkolson.so");
+    if (base) {
+        kolson_bypass_base = base;
+        int rc = 0;
+        rc |= install_hook(base, KOLSON_VA_JNI_ONLOAD,        (void *)detour_jni_onload,   (void **)&real_jni_onload);
+        rc |= install_hook(base, KOLSON_VA_PROTECTION_INIT,    (void *)detour_protection_init, NULL);
+        rc |= install_hook(base, KOLSON_VA_CLIENT_CHECK,       (void *)detour_client_check,   (void **)&real_client_check);
+        rc |= install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
+        rc |= install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
+        hooks_installed = 1;
+        fprintf(stderr, "[bypass] installed on libkolson.so base=%p rc=%d\n", base, rc);
+        return rc;
+    }
+
+    /* libkolson.so not yet mapped — start delayed hook thread */
+    pthread_t th;
+    pthread_create(&th, NULL, delayed_hook_thread, NULL);
+    pthread_detach(th);
+
+    fprintf(stderr, "[bypass] libkolson.so not found yet, delayed hook thread started\n");
+    return 0;
 }

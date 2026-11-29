@@ -433,15 +433,40 @@ int gui_is_visible(void) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Сохранённый EGL контекст для рисования оверлея                     */
+
+static EGLDisplay g_egl_dpy = EGL_NO_DISPLAY;
+static EGLSurface g_egl_surf = EGL_NO_SURFACE;
+static EGLContext g_egl_ctx = EGL_NO_CONTEXT;
+
+/* ------------------------------------------------------------------ */
 /* Хук eglSwapBuffers — рисуем оверлей после каждого кадра            */
 
 typedef EGLBoolean (*EGLSwapBuffersProc)(EGLDisplay, EGLSurface);
 static EGLSwapBuffersProc g_real_eglSwapBuffers = NULL;
 
+/* Также перехватываем eglMakeCurrent чтобы знать текущий контекст */
+typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
+static EGLMakeCurrentProc g_real_eglMakeCurrent = NULL;
+
+EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
+    if (!g_real_eglMakeCurrent) {
+        g_real_eglMakeCurrent = (EGLMakeCurrentProc)dlsym(RTLD_DEFAULT, "eglMakeCurrent");
+    }
+    if (g_real_eglMakeCurrent) {
+        g_egl_dpy = dpy;
+        g_egl_surf = draw;
+        g_egl_ctx = ctx;
+        return g_real_eglMakeCurrent(dpy, draw, read, ctx);
+    }
+    return EGL_FALSE;
+}
+
 EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
     if (!g_real_eglSwapBuffers) {
-        g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(RTLD_NEXT, "eglSwapBuffers");
+        g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(RTLD_DEFAULT, "eglSwapBuffers");
     }
+    bypass_log("[GUI] eglSwapBuffers called dpy=%p surf=%p", (void *)dpy, (void *)surf);
 
     EGLint w = 0, h = 0;
     if (surf != EGL_NO_SURFACE) {
@@ -449,12 +474,24 @@ EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
         eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
     }
 
+    /* Сохраняем поверхность для возможного повторного использования */
+    if (surf != EGL_NO_SURFACE && g_egl_dpy == EGL_NO_DISPLAY) {
+        g_egl_dpy = dpy;
+        g_egl_surf = surf;
+    }
+
     EGLBoolean result = EGL_FALSE;
     if (g_real_eglSwapBuffers) {
         result = g_real_eglSwapBuffers(dpy, surf);
     }
 
+    bypass_log("[GUI] eglSwapBuffers result=%d w=%d h=%d", (int)result, w, h);
+
     if (w > 0 && h > 0) {
+        /* Убеждаемся что наш контекст текущий перед рисованием */
+        if (g_egl_dpy != EGL_NO_DISPLAY && g_egl_ctx != EGL_NO_CONTEXT) {
+            eglMakeCurrent(g_egl_dpy, g_egl_surf, g_egl_surf, g_egl_ctx);
+        }
         gui_draw_frame(w, h);
     }
 

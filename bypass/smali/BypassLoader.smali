@@ -9,53 +9,34 @@
 .super Ljava/lang/Object;
 .source "BypassLoader.java"
 
-# --- Константы строк ---
 .field private static final LIB_NAME:Ljava/lang/String; = "kolson-bypass"
 .field private static final MSG_LOADED:Ljava/lang/String; = "Библиотека загружена"
 .field private static final MSG_ERROR:Ljava/lang/String; = "Ошибка загрузки библиотеки"
-.field private static final TAG:Ljava/lang/String; = "BypassLoader"
 
-# --- Публичный метод инициализации ---
 .method public static init(Landroid/content/Context;)V
     .registers 3
-    .param p0, "context"    # Landroid/content/Context;
+    .param p0, "context"
 
-    # Пытаемся загрузить нативную библиотеку
     sget-object v0, Lcom/blackhub/bronline/bypass/BypassLoader;->LIB_NAME:Ljava/lang/String;
 
-    .try_start :try_start_0
-        invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
-    .try_end :try_end_0
-    .catch Ljava/lang/UnsatisfiedLinkError; {:try_start_0 .. :try_end_0} :catch_load_fail
+    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
 
-    # --- Успех ---
     sget-object v0, Lcom/blackhub/bronline/bypass/BypassLoader;->MSG_LOADED:Ljava/lang/String;
     invoke-static {v0, p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->showToast(Ljava/lang/String;Landroid/content/Context;)V
+
     return-void
-
-    .end try
-
-:catch_load_fail
-    move-exception v1
-    sget-object v0, Lcom/blackhub/bronline/bypass/BypassLoader;->MSG_ERROR:Ljava/lang/String;
-    invoke-static {v0, p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->showToast(Ljava/lang/String;Landroid/content/Context;)V
-    return-void
-
 .end method
 
-# --- Вспомогательный метод показа Toast ---
 .method private static showToast(Ljava/lang/String;Landroid/content/Context;)V
     .registers 3
-    .param p0, "message"    # Ljava/lang/String;
-    .param p1, "context"    # Landroid/content/Context;
+    .param p0, "message"
+    .param p1, "context"
 
-    # Toast.makeText(context, message, Toast.LENGTH_SHORT)
     sget v0, Landroid/widget/Toast;->LENGTH_SHORT:I
 
     invoke-static {p1, p0, v0}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
     move-result-object v1
 
-    # toast.show()
     invoke-virtual {v1}, Landroid/widget/Toast;->show()V
 
     return-void

@@ -7,14 +7,178 @@
 #include <time.h>
 #include <dlfcn.h>
 #include <math.h>
-#include <EGL/egl.h>
-#include <GLES2/gl2.h>
 
 #include "gui.h"
 
 /* Экспортированные функции из interpose.c */
 extern void bypass_log(const char *fmt, ...);
 extern int bypass_log_export(char *dst, int max_size);
+
+/* ------------------------------------------------------------------ */
+/* Отладочное логирование в файл (пишем сразу, минуя кольцевой буфер) */
+
+static void gui_debug_log(const char *fmt, ...) {
+    FILE *f = fopen("/sdcard/Download/bypass_gui_debug.txt", "a");
+    if (!f) f = fopen("/storage/emulated/0/Download/bypass_gui_debug.txt", "a");
+    if (!f) return;
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fprintf(f, "\n");
+    fflush(f);
+    fclose(f);
+}
+
+/* ------------------------------------------------------------------ */
+/* Указатели на функции EGL/GLES2 (разрешаются через dslym во время     */
+/* выполнения, чтобы не зависеть от линковки с libEGL/libGLESv2)       */
+
+typedef EGLBoolean (*EGLQuerySurfaceProc)(EGLDisplay, EGLSurface, EGLint, EGLint *);
+typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
+typedef EGLBoolean (*EGLSwapBuffersProc)(EGLDisplay, EGLSurface);
+
+typedef GLuint  (*glCreateProgramProc)(void);
+typedef GLuint  (*glCreateShaderProc)(GLenum);
+typedef void    (*glShaderSourceProc)(GLuint, GLsizei, const GLchar **, const GLint *);
+typedef void    (*glCompileShaderProc)(GLuint);
+typedef void    (*glAttachShaderProc)(GLuint, GLuint);
+typedef void    (*glLinkProgramProc)(GLuint);
+typedef void    (*glDeleteShaderProc)(GLuint);
+typedef void    (*glGetShaderivProc)(GLuint, GLenum, GLint *);
+typedef void    (*glGetShaderInfoLogProc)(GLuint, GLsizei, GLsizei *, GLchar *);
+typedef void    (*glGetProgramivProc)(GLuint, GLenum, GLint *);
+typedef void    (*glGetProgramInfoLogProc)(GLuint, GLsizei, GLsizei *, GLchar *);
+typedef GLint   (*glGetUniformLocationProc)(GLuint, const GLchar *);
+typedef GLint   (*glGetAttribLocationProc)(GLuint, const GLchar *);
+typedef void    (*glUseProgramProc)(GLuint);
+typedef void    (*glUniformMatrix4fvProc)(GLint, GLsizei, GLboolean, const GLfloat *);
+typedef void    (*glVertexAttribPointerProc)(GLint, GLint, GLenum, GLboolean, GLsizei, const void *);
+typedef void    (*glEnableVertexAttribArrayProc)(GLuint);
+typedef void    (*glDrawArraysProc)(GLenum, GLint, GLsizei);
+typedef void    (*glDisableProc)(GLenum);
+typedef void    (*glEnableProc)(GLenum);
+typedef void    (*glBlendFuncProc)(GLenum, GLenum);
+typedef void    (*glViewportProc)(GLint, GLint, GLsizei, GLsizei);
+typedef void    (*glClearColorProc)(GLfloat, GLfloat, GLfloat, GLfloat);
+typedef void    (*glClearProc)(GLbitfield);
+
+/* EGL типы (минимальные определения, без заголовка) */
+typedef void *EGLDisplay;
+typedef void *EGLSurface;
+typedef void *EGLContext;
+typedef int EGLint;
+#define EGL_NO_DISPLAY ((EGLDisplay)0)
+#define EGL_NO_SURFACE ((EGLSurface)0)
+#define EGL_NO_CONTEXT ((EGLContext)0)
+#define EGL_WIDTH 0x3057
+#define EGL_HEIGHT 0x3058
+
+/* GLES2 типы (минимальные определения) */
+typedef int GLenum;
+typedef int GLint;
+typedef int GLsizei;
+typedef unsigned int GLuint;
+typedef char GLchar;
+typedef float GLfloat;
+typedef void GLvoid;
+#define GL_FALSE 0
+#define GL_TRUE 1
+#define GL_BLEND 0x0BE2
+#define GL_DEPTH_TEST 0x0B71
+#define GL_CULL_FACE 0x0B44
+#define GL_SRC_ALPHA 0x0302
+#define GL_ONE_MINUS_SRC_ALPHA 0x0303
+#define GL_TRIANGLE_FAN 0x0006
+#define GL_FRAGMENT_SHADER 0x8B30
+#define GL_VERTEX_SHADER 0x8B31
+#define GL_COMPILE_STATUS 0x8B81
+#define GL_LINK_STATUS 0x8B82
+#define GL_FLOAT 0x1404
+#define GL_COLOR_BUFFER_BIT 0x00004000
+
+/* Глобальные указатели на функции */
+static EGLQuerySurfaceProc  p_eglQuerySurface = NULL;
+static EGLMakeCurrentProc   p_eglMakeCurrent = NULL;
+static EGLSwapBuffersProc   p_eglSwapBuffers = NULL;
+
+static glCreateProgramProc        p_glCreateProgram = NULL;
+static glCreateShaderProc         p_glCreateShader = NULL;
+static glShaderSourceProc         p_glShaderSource = NULL;
+static glCompileShaderProc        p_glCompileShader = NULL;
+static glAttachShaderProc         p_glAttachShader = NULL;
+static glLinkProgramProc          p_glLinkProgram = NULL;
+static glDeleteShaderProc         p_glDeleteShader = NULL;
+static glGetShaderivProc          p_glGetShaderiv = NULL;
+static glGetShaderInfoLogProc     p_glGetShaderInfoLog = NULL;
+static glGetProgramivProc         p_glGetProgramiv = NULL;
+static glGetProgramInfoLogProc    p_glGetProgramInfoLog = NULL;
+static glGetUniformLocationProc   p_glGetUniformLocation = NULL;
+static glGetAttribLocationProc    p_glGetAttribLocation = NULL;
+static glUseProgramProc           p_glUseProgram = NULL;
+static glUniformMatrix4fvProc     p_glUniformMatrix4fv = NULL;
+static glVertexAttribPointerProc  p_glVertexAttribPointer = NULL;
+static glEnableVertexAttribArrayProc p_glEnableVertexAttribArray = NULL;
+static glDrawArraysProc           p_glDrawArrays = NULL;
+static glDisableProc              p_glDisable = NULL;
+static glEnableProc               p_glEnable = NULL;
+static glBlendFuncProc            p_glBlendFunc = NULL;
+static glViewportProc             p_glViewport = NULL;
+static glClearColorProc           p_glClearColor = NULL;
+static glClearProc                p_glClear = NULL;
+static void                       (*p_glDeleteProgram)(GLuint) = NULL;
+
+/* ------------------------------------------------------------------ */
+/* Разрешение всех функций через dlsym                                */
+
+static void gui_resolve_all(void) {
+    void *egl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
+    void *gles_handle = dlopen("libGLESv2.so", RTLD_NOLOAD | RTLD_NOW);
+
+    if (!egl_handle) egl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!egl_handle) egl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!gles_handle) gles_handle = dlopen("libGLESv2.so", RTLD_NOLOAD | RTLD_NOW);
+
+    if (egl_handle) {
+        if (!p_eglQuerySurface)  p_eglQuerySurface  = (EGLQuerySurfaceProc)dlsym(egl_handle, "eglQuerySurface");
+        if (!p_eglMakeCurrent)   p_eglMakeCurrent   = (EGLMakeCurrentProc)dlsym(egl_handle, "eglMakeCurrent");
+        if (!p_eglSwapBuffers)   p_eglSwapBuffers   = (EGLSwapBuffersProc)dlsym(egl_handle, "eglSwapBuffers");
+        dlclose(egl_handle);
+    }
+
+    if (gles_handle) {
+        if (!p_glCreateProgram)        p_glCreateProgram        = (glCreateProgramProc)dlsym(gles_handle, "glCreateProgram");
+        if (!p_glCreateShader)         p_glCreateShader         = (glCreateShaderProc)dlsym(gles_handle, "glCreateShader");
+        if (!p_glShaderSource)         p_glShaderSource         = (glShaderSourceProc)dlsym(gles_handle, "glShaderSource");
+        if (!p_glCompileShader)        p_glCompileShader        = (glCompileShaderProc)dlsym(gles_handle, "glCompileShader");
+        if (!p_glAttachShader)         p_glAttachShader         = (glAttachShaderProc)dlsym(gles_handle, "glAttachShader");
+        if (!p_glLinkProgram)          p_glLinkProgram          = (glLinkProgramProc)dlsym(gles_handle, "glLinkProgram");
+        if (!p_glDeleteShader)         p_glDeleteShader         = (glDeleteShaderProc)dlsym(gles_handle, "glDeleteShader");
+        if (!p_glGetShaderiv)          p_glGetShaderiv          = (glGetShaderivProc)dlsym(gles_handle, "glGetShaderiv");
+        if (!p_glGetShaderInfoLog)     p_glGetShaderInfoLog     = (glGetShaderInfoLogProc)dlsym(gles_handle, "glGetShaderInfoLog");
+        if (!p_glGetProgramiv)         p_glGetProgramiv         = (glGetProgramivProc)dlsym(gles_handle, "glGetProgramiv");
+        if (!p_glGetProgramInfoLog)    p_glGetProgramInfoLog    = (glGetProgramInfoLogProc)dlsym(gles_handle, "glGetProgramInfoLog");
+        if (!p_glGetUniformLocation)   p_glGetUniformLocation   = (glGetUniformLocationProc)dlsym(gles_handle, "glGetUniformLocation");
+        if (!p_glGetAttribLocation)    p_glGetAttribLocation    = (glGetAttribLocationProc)dlsym(gles_handle, "glGetAttribLocation");
+        if (!p_glUseProgram)           p_glUseProgram           = (glUseProgramProc)dlsym(gles_handle, "glUseProgram");
+        if (!p_glUniformMatrix4fv)     p_glUniformMatrix4fv     = (glUniformMatrix4fvProc)dlsym(gles_handle, "glUniformMatrix4fv");
+        if (!p_glVertexAttribPointer)  p_glVertexAttribPointer  = (glVertexAttribPointerProc)dlsym(gles_handle, "glVertexAttribPointer");
+        if (!p_glEnableVertexAttribArray) p_glEnableVertexAttribArray = (glEnableVertexAttribArrayProc)dlsym(gles_handle, "glEnableVertexAttribArray");
+        if (!p_glDrawArrays)           p_glDrawArrays           = (glDrawArraysProc)dlsym(gles_handle, "glDrawArrays");
+        if (!p_glDisable)              p_glDisable              = (glDisableProc)dlsym(gles_handle, "glDisable");
+        if (!p_glEnable)               p_glEnable               = (glEnableProc)dlsym(gles_handle, "glEnable");
+        if (!p_glBlendFunc)            p_glBlendFunc            = (glBlendFuncProc)dlsym(gles_handle, "glBlendFunc");
+        if (!p_glViewport)             p_glViewport             = (glViewportProc)dlsym(gles_handle, "glViewport");
+        if (!p_glClearColor)           p_glClearColor           = (glClearColorProc)dlsym(gles_handle, "glClearColor");
+        if (!p_glClear)                p_glClear                = (glClearProc)dlsym(gles_handle, "glClear");
+        if (!p_glDeleteProgram)        p_glDeleteProgram        = (void (*)(GLuint))dlsym(gles_handle, "glDeleteProgram");
+        dlclose(gles_handle);
+    }
+
+    gui_debug_log("[GUI] Resolved EGL/GLES functions: eglQS=%p eglMC=%p eglSB=%p glProg=%p",
+                  (void *)p_eglQuerySurface, (void *)p_eglMakeCurrent, (void *)p_eglSwapBuffers,
+                  (void *)p_glCreateProgram);
+}
 
 /* ------------------------------------------------------------------ */
 /* OpenGL ES 2.0 шейдеры                                              */
@@ -49,13 +213,11 @@ static int g_gui_visible = 1;
 static int g_window_w = 0;
 static int g_window_h = 0;
 
-/* Белый кружок (кнопка переключения панели) */
 static float g_circle_x = 40.0f;
 static float g_circle_y = 40.0f;
 static float g_circle_r = 26.0f;
 static int g_circle_pressed = 0;
 
-/* Прокрутка логов */
 static float g_log_scroll = 0.0f;
 
 /* ------------------------------------------------------------------ */
@@ -156,42 +318,49 @@ static const unsigned char g_font[95][7] = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Вспомогательные функции OpenGL ES                                  */
+/* Вспомогательные функции OpenGL ES (через указатели)                */
 
 static GLuint compile_shader(GLenum type, const char *src) {
-    GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &src, NULL);
-    glCompileShader(shader);
+    if (!p_glCreateShader || !p_glShaderSource || !p_glCompileShader ||
+        !p_glGetShaderiv || !p_glGetShaderInfoLog || !p_glDeleteShader) return 0;
+    GLuint shader = p_glCreateShader(type);
+    const char *srcs[] = { src };
+    p_glShaderSource(shader, 1, srcs, NULL);
+    p_glCompileShader(shader);
     GLint ok = 0;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    p_glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
     if (!ok) {
         char log[512];
-        glGetShaderInfoLog(shader, sizeof(log), NULL, log);
+        p_glGetShaderInfoLog(shader, sizeof(log), NULL, log);
         bypass_log("[GUI] Shader compile failed: %s", log);
     }
     return shader;
 }
 
 static int gui_gl_init(void) {
-    g_prog = glCreateProgram();
+    if (!p_glCreateProgram || !p_glAttachShader || !p_glLinkProgram ||
+        !p_glGetProgramiv || !p_glGetProgramInfoLog || !p_glGetUniformLocation ||
+        !p_glGetAttribLocation || !p_glUseProgram || !p_glUniformMatrix4fv) return 0;
+
+    g_prog = p_glCreateProgram();
     GLuint vs = compile_shader(GL_VERTEX_SHADER, g_vs_src);
     GLuint fs = compile_shader(GL_FRAGMENT_SHADER, g_fs_src);
-    glAttachShader(g_prog, vs);
-    glAttachShader(g_prog, fs);
-    glLinkProgram(g_prog);
-    glDeleteShader(vs);
-    glDeleteShader(fs);
+    p_glAttachShader(g_prog, vs);
+    p_glAttachShader(g_prog, fs);
+    p_glLinkProgram(g_prog);
+    p_glDeleteShader(vs);
+    p_glDeleteShader(fs);
     GLint ok = 0;
-    glGetProgramiv(g_prog, GL_LINK_STATUS, &ok);
+    p_glGetProgramiv(g_prog, GL_LINK_STATUS, &ok);
     if (!ok) {
         char log[512];
-        glGetProgramInfoLog(g_prog, sizeof(log), NULL, log);
+        p_glGetProgramInfoLog(g_prog, sizeof(log), NULL, log);
         bypass_log("[GUI] Program link failed: %s", log);
         return 0;
     }
-    g_loc_proj = glGetUniformLocation(g_prog, "u_proj");
-    g_loc_pos = glGetAttribLocation(g_prog, "a_position");
-    g_loc_col = glGetAttribLocation(g_prog, "a_color");
+    g_loc_proj = p_glGetUniformLocation(g_prog, "u_proj");
+    g_loc_pos = p_glGetAttribLocation(g_prog, "a_position");
+    g_loc_col = p_glGetAttribLocation(g_prog, "a_color");
     gui_debug_log("[GUI] OpenGL ES 2.0 initialized, prog=%u", g_prog);
     bypass_log("[GUI] OpenGL ES 2.0 initialized");
     return 1;
@@ -209,21 +378,23 @@ static void gui_ortho(float *m, float l, float r, float b, float t) {
 
 static void gui_draw_rect(float x, float y, float w, float h,
                           float r, float g, float b, float a) {
+    if (!p_glVertexAttribPointer || !p_glEnableVertexAttribArray || !p_glDrawArrays) return;
     float verts[24] = {
         x,     y,     r, g, b, a,
         x + w, y,     r, g, b, a,
         x + w, y + h,  r, g, b, a,
         x,     y + h,  r, g, b, a,
     };
-    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-    glEnableVertexAttribArray(g_loc_pos);
-    glEnableVertexAttribArray(g_loc_col);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    p_glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
+    p_glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
+    p_glEnableVertexAttribArray(g_loc_pos);
+    p_glEnableVertexAttribArray(g_loc_col);
+    p_glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 }
 
 static void gui_draw_circle(float cx, float cy, float r,
                             float cr, float cg, float cb, float ca) {
+    if (!p_glVertexAttribPointer || !p_glEnableVertexAttribArray || !p_glDrawArrays) return;
     int segments = 16;
     float verts[segments * 7];
     int n = 0;
@@ -234,15 +405,16 @@ static void gui_draw_circle(float cx, float cy, float r,
         verts[n++] = cy + r * sinf(angle);
         verts[n++] = cr; verts[n++] = cg; verts[n++] = cb; verts[n++] = ca;
     }
-    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-    glEnableVertexAttribArray(g_loc_pos);
-    glEnableVertexAttribArray(g_loc_col);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, segments + 2);
+    p_glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
+    p_glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
+    p_glEnableVertexAttribArray(g_loc_pos);
+    p_glEnableVertexAttribArray(g_loc_col);
+    p_glDrawArrays(GL_TRIANGLE_FAN, 0, segments + 2);
 }
 
 static void gui_draw_text(float x, float y, const char *text,
                           float r, float g, float b, float a) {
+    if (!p_glVertexAttribPointer || !p_glEnableVertexAttribArray || !p_glDrawArrays) return;
     float cx = x, cy = y;
     while (*text) {
         unsigned char c = (unsigned char)*text;
@@ -259,11 +431,11 @@ static void gui_draw_text(float x, float y, const char *text,
                             vx + 2, vy + 2, r, g, b, a,
                             vx,     vy + 2, r, g, b, a,
                         };
-                        glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-                        glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-                        glEnableVertexAttribArray(g_loc_pos);
-                        glEnableVertexAttribArray(g_loc_col);
-                        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+                        p_glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
+                        p_glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
+                        p_glEnableVertexAttribArray(g_loc_pos);
+                        p_glEnableVertexAttribArray(g_loc_col);
+                        p_glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
                     }
                 }
             }
@@ -302,6 +474,9 @@ static void gui_save_logs_to_file(void) {
 /* Рисование кадра                                                    */
 
 void gui_draw_frame(int width, int height) {
+    if (!p_eglQuerySurface || !p_eglMakeCurrent || !p_glUseProgram ||
+        !p_glDisable || !p_glEnable || !p_glBlendFunc || !p_glClear) return;
+
     if (!g_gui_initialized) {
         if (!gui_gl_init()) return;
         g_gui_initialized = 1;
@@ -319,16 +494,16 @@ void gui_draw_frame(int width, int height) {
         g_circle_y = (float)height - 40.0f;
     }
 
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    p_glDisable(GL_DEPTH_TEST);
+    p_glDisable(GL_CULL_FACE);
+    p_glEnable(GL_BLEND);
+    p_glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    glUseProgram(g_prog);
+    p_glUseProgram(g_prog);
 
     float proj[16];
     gui_ortho(proj, 0.0f, (float)width, 0.0f, (float)height);
-    glUniformMatrix4fv(g_loc_proj, 1, GL_FALSE, proj);
+    p_glUniformMatrix4fv(g_loc_proj, 1, GL_FALSE, proj);
 
     /* Белый кружок в углу */
     gui_draw_circle(g_circle_x, g_circle_y, g_circle_r,
@@ -337,8 +512,8 @@ void gui_draw_frame(int width, int height) {
     gui_draw_text(g_circle_x - 6.0f, g_circle_y - 7.0f, "!", 0.0f, 0.0f, 0.0f, 1.0f);
 
     if (!g_gui_visible) {
-        glDisable(GL_BLEND);
-        glUseProgram(0);
+        p_glDisable(GL_BLEND);
+        p_glUseProgram(0);
         return;
     }
 
@@ -374,7 +549,6 @@ void gui_draw_frame(int width, int height) {
     static char g_log_text[65536];
     int text_len = bypass_log_export(g_log_text, sizeof(g_log_text));
 
-    /* Разбиваем на строки */
     int line_starts[512];
     int line_count = 0;
     line_starts[0] = 0;
@@ -387,7 +561,6 @@ void gui_draw_frame(int width, int height) {
     }
     line_count++;
 
-    /* Рисуем снизу вверх с учётом скролла */
     float draw_y = log_y_start - g_log_scroll;
     for (int i = line_count - 1; i >= 0 && draw_y >= max_log_y; i--) {
         const char *line = g_log_text + line_starts[i];
@@ -403,8 +576,8 @@ void gui_draw_frame(int width, int height) {
         draw_y -= line_h;
     }
 
-    glDisable(GL_BLEND);
-    glUseProgram(0);
+    p_glDisable(GL_BLEND);
+    p_glUseProgram(0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -418,8 +591,8 @@ void gui_init(void) {
 }
 
 void gui_shutdown(void) {
-    if (g_prog) {
-        glDeleteProgram(g_prog);
+    if (g_prog && p_glDeleteProgram) {
+        p_glDeleteProgram(g_prog);
         g_prog = 0;
     }
     g_gui_initialized = 0;
@@ -435,22 +608,6 @@ int gui_is_visible(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Отладочное логирование в файл (пишем сразу, минуя кольцевой буфер) */
-
-static void gui_debug_log(const char *fmt, ...) {
-    FILE *f = fopen("/sdcard/Download/bypass_gui_debug.txt", "a");
-    if (!f) f = fopen("/storage/emulated/0/Download/bypass_gui_debug.txt", "a");
-    if (!f) return;
-    va_list ap;
-    va_start(ap, fmt);
-    vfprintf(f, fmt, ap);
-    va_end(ap);
-    fprintf(f, "\n");
-    fflush(f);
-    fclose(f);
-}
-
-/* ------------------------------------------------------------------ */
 /* Сохранённый EGL контекст для рисования оверлея                     */
 
 static EGLDisplay g_egl_dpy = EGL_NO_DISPLAY;
@@ -458,75 +615,50 @@ static EGLSurface g_egl_surf = EGL_NO_SURFACE;
 static EGLContext g_egl_ctx = EGL_NO_CONTEXT;
 
 /* ------------------------------------------------------------------ */
-/* Хук eglSwapBuffers — рисуем оверлей после каждого кадра            */
-
-typedef EGLBoolean (*EGLSwapBuffersProc)(EGLDisplay, EGLSurface);
-static EGLSwapBuffersProc g_real_eglSwapBuffers = NULL;
-
-/* Также перехватываем eglMakeCurrent чтобы знать текущий контекст */
-typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
-static EGLMakeCurrentProc g_real_eglMakeCurrent = NULL;
-
-typedef EGLBoolean (*EGLSwapBuffersProc)(EGLDisplay, EGLSurface);
-static EGLSwapBuffersProc g_real_eglSwapBuffers = NULL;
-
-/* Также перехватываем eglMakeCurrent чтобы знать текущий контекст */
-typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
-static EGLMakeCurrentProc g_real_eglMakeCurrent = NULL;
-
-/* RTLD_DEFAULT работает корректно: с -fvisibility=hidden наши символы
- * не экспортируются, поэтому dlsym найдёт реальную функцию из libEGL.so,
- * а не наш хук. Рекурсии не будет. */
-static inline void *gui_dlsym_next(const char *name) {
-    return dlsym(RTLD_DEFAULT, name);
-}
-
-EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
-    if (!g_real_eglMakeCurrent) {
-        g_real_eglMakeCurrent = (EGLMakeCurrentProc)gui_dlsym_next("eglMakeCurrent");
-    }
-    if (g_real_eglMakeCurrent) {
-        g_egl_dpy = dpy;
-        g_egl_surf = draw;
-        g_egl_ctx = ctx;
-        gui_debug_log("[GUI] eglMakeCurrent dpy=%p draw=%p ctx=%p", (void *)dpy, (void *)draw, (void *)ctx);
-        return g_real_eglMakeCurrent(dpy, draw, read, ctx);
-    }
-    return EGL_FALSE;
-}
+/* Хуки eglSwapBuffers и eglMakeCurrent                               */
 
 EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
-    if (!g_real_eglSwapBuffers) {
-        g_real_eglSwapBuffers = (EGLSwapBuffersProc)gui_dlsym_next("eglSwapBuffers");
-    }
-    gui_debug_log("[GUI] eglSwapBuffers called dpy=%p surf=%p real=%p", (void *)dpy, (void *)surf, (void *)g_real_eglSwapBuffers);
+    gui_resolve_all();
+
+    if (!p_eglSwapBuffers) return EGL_FALSE;
+
+    gui_debug_log("[GUI] eglSwapBuffers called dpy=%p surf=%p", (void *)dpy, (void *)surf);
 
     EGLint w = 0, h = 0;
-    if (surf != EGL_NO_SURFACE) {
-        eglQuerySurface(dpy, surf, EGL_WIDTH, &w);
-        eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
+    if (surf != EGL_NO_SURFACE && p_eglQuerySurface) {
+        p_eglQuerySurface(dpy, surf, EGL_WIDTH, &w);
+        p_eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
     }
 
-    /* Сохраняем поверхность для возможного повторного использования */
     if (surf != EGL_NO_SURFACE && g_egl_dpy == EGL_NO_DISPLAY) {
         g_egl_dpy = dpy;
         g_egl_surf = surf;
     }
 
     EGLBoolean result = EGL_FALSE;
-    if (g_real_eglSwapBuffers) {
-        result = g_real_eglSwapBuffers(dpy, surf);
-    }
+    result = p_eglSwapBuffers(dpy, surf);
 
     gui_debug_log("[GUI] eglSwapBuffers result=%d w=%d h=%d", (int)result, w, h);
 
     if (w > 0 && h > 0) {
-        /* Убеждаемся что наш контекст текущий перед рисованием */
-        if (g_egl_dpy != EGL_NO_DISPLAY && g_egl_ctx != EGL_NO_CONTEXT) {
-            eglMakeCurrent(g_egl_dpy, g_egl_surf, g_egl_surf, g_egl_ctx);
+        if (g_egl_dpy != EGL_NO_DISPLAY && g_egl_ctx != EGL_NO_CONTEXT && p_eglMakeCurrent) {
+            p_eglMakeCurrent(g_egl_dpy, g_egl_surf, g_egl_surf, g_egl_ctx);
         }
         gui_draw_frame(w, h);
     }
 
     return result;
+}
+
+EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
+    gui_resolve_all();
+
+    if (p_eglMakeCurrent) {
+        g_egl_dpy = dpy;
+        g_egl_surf = draw;
+        g_egl_ctx = ctx;
+        gui_debug_log("[GUI] eglMakeCurrent dpy=%p draw=%p ctx=%p", (void *)dpy, (void *)draw, (void *)ctx);
+        return p_eglMakeCurrent(dpy, draw, read, ctx);
+    }
+    return EGL_FALSE;
 }

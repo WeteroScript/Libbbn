@@ -34,7 +34,7 @@ target_compile_options(native PRIVATE
 )
 
 target_link_libraries(native PRIVATE
-    android log dl EGL GLESv2
+    android log dl
 )
 
 target_compile_definitions(native PRIVATE __ANDROID__)

@@ -6,13 +6,12 @@
 /*
  * bypass.c — точка входа библиотеки.
  *
- * Два пути загрузки:
- *   1. JNI (System.loadLibrary("kolson-bypass")) — JNI_OnLoad в jni_gui.c
- *      вызывает kolson_bypass_install() и показывает GUI-диалог.
- *   2. LD_PRELOAD / ранний dlopen — конструктор ниже вызывает
- *      kolson_bypass_install() (GUI не показывается, JVM ещё нет).
+ * Конструктор вызывает kolson_bypass_install(). Инсталлятор не падает, если
+ * libkolson.so ещё не загружена (вернёт -1) — перехват либц в interpose.c
+ * всё равно работает.
  *
- * Инсталлятор идемпотентен: хуки ставятся один раз.
+ * JNI_OnLoad в jni_gui.c также вызывает kolson_bypass_install(); инсталлятор
+ * идемпотентен.
  */
 
 static int bypass_initialized = 0;

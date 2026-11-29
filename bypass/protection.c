@@ -12,21 +12,15 @@ void *kolson_bypass_base;
  * protection.c — inline neutralization of libkolson.so's internal protection
  * functions.
  *
- * Each detour replaces a protection check so it reports "all clear". The hook
- * target addresses come from addr.h (ELF virtual addresses) plus the runtime
- * base of libkolson.so, resolved from /proc/self/maps at load time.
+ * Installer resolves libkolson.so base from /proc/self/maps and installs
+ * inline hooks via kh_hook. Returns -1 if libkolson.so is not found — the
+ * constructor ignores this, so the process never crashes from a missing base.
  *
- * Fill in addr.h with the real addresses from your disassembly, then the
- * constructor in bypass.c installs these hooks automatically when the bypass
- * library is loaded into the target process.
- *
- * Return-value convention: most AArch64 functions return the result in w0/x0.
- * Returning 1 here means "check passed / client is clean / authorized". If the
- * real function uses a different convention (0 = success, or a struct), change
- * the detour bodies to match your disassembly.
+ * Detours return "all clear" (1) for check functions, 0 for init, JNI_VERSION
+ * for JNI_OnLoad.
  */
 
-/* forward: trampolines to the real functions (filled by kh_hook) */
+/* Trampolines to the real functions (filled by kh_hook). */
 static void *(*real_jni_onload)(void *);
 static int (*real_client_check)(void);
 static int (*real_neizzir_login)(void);
@@ -35,10 +29,9 @@ static int (*real_neizzir_ping)(void);
 /* ------------------------------------------------------------------ */
 /* Detours                                                            */
 
-/* JNI_OnLoad: keep registration but skip protection init inside it. */
+/* JNI_OnLoad: return a valid JNI version so the VM keeps the library loaded. */
 static void *detour_jni_onload(void *env) {
     (void)env;
-    /* Return a non-null jni version so the VM keeps the library loaded. */
     return (void *)(uintptr_t)0x00010006ULL; /* JNI_VERSION_1_6 */
 }
 
@@ -72,7 +65,6 @@ static void *resolve_base(const char *libname) {
     void *base = NULL;
     while (fgets(line, sizeof(line), f)) {
         if (strstr(line, libname)) {
-            /* first field: start-end */
             unsigned long start, end;
             if (sscanf(line, "%lx-%lx", &start, &end) == 2) {
                 base = (void *)(uintptr_t)start;
@@ -85,7 +77,7 @@ static void *resolve_base(const char *libname) {
 }
 
 static int install_hook(void *base, uint64_t va, void *detour, void **orig) {
-    if (va == 0) return 0; /* not filled in yet */
+    if (va == 0) return 0; /* not filled in yet — skip silently */
     void *target = (void *)((uint8_t *)base + va);
     return kh_hook(target, detour, orig);
 }

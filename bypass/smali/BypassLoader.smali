@@ -45,18 +45,18 @@
 
 # --- Вспомогательный метод показа Toast ---
 .method private static showToast(Ljava/lang/String;Landroid/content/Context;)V
-    .registers 4
+    .registers 3
     .param p0, "message"    # Ljava/lang/String;
     .param p1, "context"    # Landroid/content/Context;
 
     # Toast.makeText(context, message, Toast.LENGTH_SHORT)
-    const/4 v2, 0x1             # Toast.LENGTH_SHORT = 1
+    sget v0, Landroid/widget/Toast;->LENGTH_SHORT:I
 
-    invoke-static {p1, p0, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-    move-result-object v0
+    invoke-static {p1, p0, v0}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+    move-result-object v1
 
     # toast.show()
-    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
+    invoke-virtual {v1}, Landroid/widget/Toast;->show()V
 
     return-void
 .end method

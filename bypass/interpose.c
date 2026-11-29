@@ -1,5 +1,4 @@
 #define _GNU_SOURCE
-#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <dirent.h>
 #include <errno.h>
@@ -12,6 +11,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -533,4 +533,78 @@ int dl_iterate_phdr(int (*callback)(struct dl_phdr_info *, size_t, void *),
     saved_dl_phdr_callback = callback;
     saved_dl_phdr_data = data;
     return real_dl_iterate_phdr(filtered_dl_phdr_callback, data);
+}
+
+/* ------------------------------------------------------------------ */
+/* getdents64 — hide our library from raw directory reading           */
+/* Protection may read directory entries directly via getdents64      */
+/* syscall, bypassing opendir/readdir. We filter entries containing   */
+/* our library name from the raw dirent buffer.                       */
+
+typedef long (*getdents64_t)(int, struct linux_dirent64 *, unsigned int);
+static getdents64_t real_getdents64;
+
+struct linux_dirent64 {
+    ino64_t d_ino;
+    int64_t d_off;
+    unsigned short d_reclen;
+    unsigned char d_type;
+    char d_name[];
+};
+
+long getdents64(int fd, struct linux_dirent64 *dirp, unsigned int count) {
+    if (!real_getdents64)
+        real_getdents64 = (getdents64_t)real_dlsym_next("getdents64");
+    long n = real_getdents64(fd, dirp, count);
+    if (n > 0 && dirp) {
+        struct linux_dirent64 *entry = dirp;
+        struct linux_dirent64 *out = dirp;
+        char *end = (char *)dirp + n;
+        while ((char *)entry < end) {
+            size_t reclen = entry->d_reclen;
+            if (is_hidden_name(entry->d_name)) {
+                /* skip this entry */
+            } else {
+                if (out != entry) memcpy(out, entry, reclen);
+                out = (struct linux_dirent64 *)((char *)out + reclen);
+            }
+            entry = (struct linux_dirent64 *)((char *)entry + reclen);
+        }
+        n = (long)((char *)out - (char *)dirp);
+    }
+    return n;
+}
+
+/* ------------------------------------------------------------------ */
+/* pread64 — filter /proc/self/maps reads via offset-based pread     */
+/* Some scanners use pread64 on /proc/self/maps fd instead of read.   */
+
+typedef ssize_t (*pread64_t)(int, void *, size_t, off64_t);
+static pread64_t real_pread64;
+
+ssize_t pread64(int fd, void *buf, size_t count, off64_t offset) {
+    if (!real_pread64)
+        real_pread64 = (pread64_t)real_dlsym_next("pread64");
+    ssize_t n = real_pread64(fd, buf, count, offset);
+    if (n > 0 && buf && is_filtered_fd(fd)) {
+        char *p = (char *)buf;
+        char *line_start = p;
+        char *out = p;
+        char *end = p + n;
+        while (line_start < end) {
+            char *nl = memchr(line_start, '\n', end - line_start);
+            size_t line_len = (nl ? (size_t)(nl - line_start + 1) : (size_t)(end - line_start));
+            char saved = line_start[line_len - 1];
+            line_start[line_len - 1] = '\0';
+            if (!hide_maps_line(line_start)) {
+                size_t copy_len = line_len;
+                if (out != line_start) memmove(out, line_start, copy_len);
+                out += copy_len;
+            }
+            line_start[line_len - 1] = saved;
+            line_start += line_len;
+        }
+        n = (ssize_t)(out - (char *)buf);
+    }
+    return n;
 }

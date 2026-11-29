@@ -37,11 +37,11 @@ jobs:
         run: cmake --build bypass/build --config Release
 
       - name: Show build artifacts
-        run: ls -lh bypass/build/libkolson-bypass.so
+        run: ls -lh bypass/build/libnative.so
 
-      - name: Upload libkolson-bypass.so artifact
+      - name: Upload libnative.so artifact
         uses: actions/upload-artifact@v4
         with:
-          name: libkolson-bypass-so
-          path: bypass/build/libkolson-bypass.so
+          name: libnative-so
+          path: bypass/build/libnative.so
           retention-days: 7

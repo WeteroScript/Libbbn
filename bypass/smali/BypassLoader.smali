@@ -78,16 +78,16 @@
 .end method
 
 .method private static showToast(Ljava/lang/String;Landroid/content/Context;)V
-    .registers 4
+    .registers 3
     .param p0, "message"
     .param p1, "context"
 
-    sget v2, Landroid/widget/Toast;->LENGTH_SHORT:I
+    sget v0, Landroid/widget/Toast;->LENGTH_SHORT:I
 
-    invoke-static {p1, p0, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-    move-result-object v3
+    invoke-static {p1, p0, v0}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+    move-result-object v1
 
-    invoke-virtual {v3}, Landroid/widget/Toast;->show()V
+    invoke-virtual {v1}, Landroid/widget/Toast;->show()V
 
     return-void
 .end method

@@ -8,7 +8,7 @@ project(kolson_bypass C)
 #     -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build
 #
-# Результат: build/libkolson-bypass.so
+# Результат: build/libnative.so
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -18,7 +18,7 @@ if(NOT ANDROID_ABI)
     message(FATAL_ERROR "Задайте ANDROID_ABI (arm64-v8a) и ANDROID_PLATFORM через NDK toolchain файл")
 endif()
 
-add_library(kolson-bypass SHARED
+add_library(native SHARED
     bypass.c
     jni_gui.c
     protection.c
@@ -26,19 +26,19 @@ add_library(kolson-bypass SHARED
     interpose.c
 )
 
-target_include_directories(kolson-bypass PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_compile_options(kolson-bypass PRIVATE
+target_compile_options(native PRIVATE
     -O2 -Wall -Wextra -fPIC -fvisibility=hidden
 )
 
-target_link_libraries(kolson-bypass PRIVATE
+target_link_libraries(native PRIVATE
     android log dl
 )
 
-target_compile_definitions(kolson-bypass PRIVATE __ANDROID__)
+target_compile_definitions(native PRIVATE __ANDROID__)
 
-set_target_properties(kolson-bypass PROPERTIES
+set_target_properties(native PROPERTIES
     PREFIX "lib"
     OUTPUT_NAME native
     C_SHARED_LIBRARY_SONAME "libnative.so"

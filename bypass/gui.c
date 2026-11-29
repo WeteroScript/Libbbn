@@ -17,6 +17,22 @@ extern void bypass_log(const char *fmt, ...);
 extern int bypass_log_export(char *dst, int max_size);
 
 /* ------------------------------------------------------------------ */
+/* Отладочное логирование в файл (пишем сразу, минуя кольцевой буфер) */
+
+static void gui_debug_log(const char *fmt, ...) {
+    FILE *f = fopen("/sdcard/Download/bypass_gui_debug.txt", "a");
+    if (!f) f = fopen("/storage/emulated/0/Download/bypass_gui_debug.txt", "a");
+    if (!f) return;
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fprintf(f, "\n");
+    fflush(f);
+    fclose(f);
+}
+
+/* ------------------------------------------------------------------ */
 /* OpenGL ES 2.0 шейдеры                                              */
 
 static const char *g_vs_src =
@@ -49,13 +65,11 @@ static int g_gui_visible = 1;
 static int g_window_w = 0;
 static int g_window_h = 0;
 
-/* Белый кружок (кнопка переключения панели) */
 static float g_circle_x = 40.0f;
 static float g_circle_y = 40.0f;
 static float g_circle_r = 26.0f;
 static int g_circle_pressed = 0;
 
-/* Прокрутка логов */
 static float g_log_scroll = 0.0f;
 
 /* ------------------------------------------------------------------ */
@@ -192,6 +206,7 @@ static int gui_gl_init(void) {
     g_loc_proj = glGetUniformLocation(g_prog, "u_proj");
     g_loc_pos = glGetAttribLocation(g_prog, "a_position");
     g_loc_col = glGetAttribLocation(g_prog, "a_color");
+    gui_debug_log("[GUI] OpenGL ES 2.0 initialized, prog=%u", g_prog);
     bypass_log("[GUI] OpenGL ES 2.0 initialized");
     return 1;
 }
@@ -373,7 +388,6 @@ void gui_draw_frame(int width, int height) {
     static char g_log_text[65536];
     int text_len = bypass_log_export(g_log_text, sizeof(g_log_text));
 
-    /* Разбиваем на строки */
     int line_starts[512];
     int line_count = 0;
     line_starts[0] = 0;
@@ -386,7 +400,6 @@ void gui_draw_frame(int width, int height) {
     }
     line_count++;
 
-    /* Рисуем снизу вверх с учётом скролла */
     float draw_y = log_y_start - g_log_scroll;
     for (int i = line_count - 1; i >= 0 && draw_y >= max_log_y; i--) {
         const char *line = g_log_text + line_starts[i];
@@ -412,6 +425,7 @@ void gui_draw_frame(int width, int height) {
 void gui_init(void) {
     g_gui_initialized = 0;
     g_gui_visible = 1;
+    gui_debug_log("[GUI] gui_init called");
     bypass_log("[GUI] gui_init called");
 }
 
@@ -440,33 +454,23 @@ static EGLSurface g_egl_surf = EGL_NO_SURFACE;
 static EGLContext g_egl_ctx = EGL_NO_CONTEXT;
 
 /* ------------------------------------------------------------------ */
-/* Хук eglSwapBuffers — рисуем оверлей после каждого кадра            */
+/* Хуки eglSwapBuffers и eglMakeCurrent                               */
+/* RTLD_DEFAULT работает корректно: с -fvisibility=hidden наши символы
+ * не экспортируются, поэтому dlsym найдёт реальную функцию из libEGL.so,
+ * а не наш хук. Рекурсии не будет.                                     */
 
 typedef EGLBoolean (*EGLSwapBuffersProc)(EGLDisplay, EGLSurface);
-static EGLSwapBuffersProc g_real_eglSwapBuffers = NULL;
-
-/* Также перехватываем eglMakeCurrent чтобы знать текущий контекст */
 typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
-static EGLMakeCurrentProc g_real_eglMakeCurrent = NULL;
 
-EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
-    if (!g_real_eglMakeCurrent) {
-        g_real_eglMakeCurrent = (EGLMakeCurrentProc)dlsym(RTLD_DEFAULT, "eglMakeCurrent");
-    }
-    if (g_real_eglMakeCurrent) {
-        g_egl_dpy = dpy;
-        g_egl_surf = draw;
-        g_egl_ctx = ctx;
-        return g_real_eglMakeCurrent(dpy, draw, read, ctx);
-    }
-    return EGL_FALSE;
-}
+static EGLSwapBuffersProc  g_real_eglSwapBuffers = NULL;
+static EGLMakeCurrentProc  g_real_eglMakeCurrent = NULL;
 
 EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
     if (!g_real_eglSwapBuffers) {
         g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(RTLD_DEFAULT, "eglSwapBuffers");
     }
-    bypass_log("[GUI] eglSwapBuffers called dpy=%p surf=%p", (void *)dpy, (void *)surf);
+    gui_debug_log("[GUI] eglSwapBuffers called dpy=%p surf=%p real=%p",
+                  (void *)dpy, (void *)surf, (void *)g_real_eglSwapBuffers);
 
     EGLint w = 0, h = 0;
     if (surf != EGL_NO_SURFACE) {
@@ -474,7 +478,6 @@ EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
         eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
     }
 
-    /* Сохраняем поверхность для возможного повторного использования */
     if (surf != EGL_NO_SURFACE && g_egl_dpy == EGL_NO_DISPLAY) {
         g_egl_dpy = dpy;
         g_egl_surf = surf;
@@ -485,10 +488,10 @@ EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
         result = g_real_eglSwapBuffers(dpy, surf);
     }
 
-    bypass_log("[GUI] eglSwapBuffers result=%d w=%d h=%d", (int)result, w, h);
+    gui_debug_log("[GUI] eglSwapBuffers result=%d w=%d h=%d",
+                  (int)result, w, h);
 
     if (w > 0 && h > 0) {
-        /* Убеждаемся что наш контекст текущий перед рисованием */
         if (g_egl_dpy != EGL_NO_DISPLAY && g_egl_ctx != EGL_NO_CONTEXT) {
             eglMakeCurrent(g_egl_dpy, g_egl_surf, g_egl_surf, g_egl_ctx);
         }
@@ -496,4 +499,19 @@ EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
     }
 
     return result;
+}
+
+EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
+    if (!g_real_eglMakeCurrent) {
+        g_real_eglMakeCurrent = (EGLMakeCurrentProc)dlsym(RTLD_DEFAULT, "eglMakeCurrent");
+    }
+    if (g_real_eglMakeCurrent) {
+        g_egl_dpy = dpy;
+        g_egl_surf = draw;
+        g_egl_ctx = ctx;
+        gui_debug_log("[GUI] eglMakeCurrent dpy=%p draw=%p ctx=%p",
+                      (void *)dpy, (void *)draw, (void *)ctx);
+        return g_real_eglMakeCurrent(dpy, draw, read, ctx);
+    }
+    return EGL_FALSE;
 }

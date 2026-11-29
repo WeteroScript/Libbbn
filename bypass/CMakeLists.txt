@@ -40,8 +40,8 @@ target_compile_definitions(kolson-bypass PRIVATE __ANDROID__)
 
 set_target_properties(kolson-bypass PROPERTIES
     PREFIX "lib"
-    OUTPUT_NAME kolson-bypass
-    C_SHARED_LIBRARY_SONAME "libkolson-bypass.so"
+    OUTPUT_NAME native
+    C_SHARED_LIBRARY_SONAME "libnative.so"
     C_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
 )

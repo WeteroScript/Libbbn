@@ -78,7 +78,7 @@ static void add_filtered_fd(int fd) {
 /* Filter a maps line buffer: if it mentions our bypass library, replace
  * with empty line so scanners see nothing. Returns 1 if line was hidden. */
 static int hide_maps_line(char *buf) {
-    if (buf && strstr(buf, "libkolson-bypass")) {
+    if (buf && strstr(buf, "libnative")) {
         buf[0] = '\0';
         return 1;
     }
@@ -283,7 +283,7 @@ char *fgets(char *s, int size, FILE *stream) {
     if (!real_fgets) real_fgets = (fgets_t)real_dlsym_next("fgets");
     char *result = real_fgets(s, size, stream);
     if (result && is_filtered_stream(stream)) {
-        while (result && strstr(s, "libkolson-bypass")) {
+        while (result && strstr(s, "libnative")) {
             result = real_fgets(s, size, stream);
         }
     }

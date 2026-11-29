@@ -9,7 +9,7 @@
 .super Ljava/lang/Object;
 .source "BypassLoader.java"
 
-.field private static final LIB_NAME:Ljava/lang/String; = "kolson-bypass"
+.field private static final LIB_NAME:Ljava/lang/String; = "native"
 .field private static final MSG_LOADED:Ljava/lang/String; = "Библиотека загружена"
 .field private static final MSG_ERROR:Ljava/lang/String; = "Ошибка загрузки библиотеки"
 

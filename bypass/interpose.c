@@ -30,10 +30,59 @@
  * These need no addresses from libkolson.so itself, so they work from the
  * first load. The internal-function inline hooks (protection.c) need addr.h
  * filled in from your own disassembly.
+ *
+ * Additionally, /proc/self/maps reads are filtered so the launcher protection
+ * inside libkolson.so cannot see our bypass library in the process map and
+ * show "Удалите сторонние библиотеки". No function addresses from libkolson.so
+ * are required for this part.
  */
 
 static void *real_dlsym_next(const char *name) {
     return dlsym(RTLD_NEXT, name);
+}
+
+/* ------------------------------------------------------------------ */
+/* /proc/self/maps filtering — hide our bypass library from scanners   */
+
+#define MAX_FILTERED_STREAMS 16
+#define MAX_FILTERED_FDS 16
+
+static FILE *g_filtered_streams[MAX_FILTERED_STREAMS];
+static int g_filtered_count = 0;
+
+static int g_filtered_fds[MAX_FILTERED_FDS];
+static int g_filtered_fd_count = 0;
+
+static int is_filtered_stream(FILE *stream) {
+    for (int i = 0; i < g_filtered_count; i++)
+        if (g_filtered_streams[i] == stream) return 1;
+    return 0;
+}
+
+static void add_filtered_stream(FILE *stream) {
+    if (g_filtered_count < MAX_FILTERED_STREAMS && stream)
+        g_filtered_streams[g_filtered_count++] = stream;
+}
+
+static int is_filtered_fd(int fd) {
+    for (int i = 0; i < g_filtered_fd_count; i++)
+        if (g_filtered_fds[i] == fd) return 1;
+    return 0;
+}
+
+static void add_filtered_fd(int fd) {
+    if (g_filtered_fd_count < MAX_FILTERED_FDS && fd >= 0)
+        g_filtered_fds[g_filtered_fd_count++] = fd;
+}
+
+/* Filter a maps line buffer: if it mentions our bypass library, replace
+ * with empty line so scanners see nothing. Returns 1 if line was hidden. */
+static int hide_maps_line(char *buf) {
+    if (buf && strstr(buf, "libkolson-bypass")) {
+        buf[0] = '\0';
+        return 1;
+    }
+    return 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -56,13 +105,10 @@ static int contains(const char *hay, const char *needle) {
 
 static int is_protected_path(const char *path) {
     if (!path) return 0;
-    /* Exact protected client signature / integrity files. */
     if (KOLSON_PROT_PATH_CLIENT_SIG[0] && strcmp(path, KOLSON_PROT_PATH_CLIENT_SIG) == 0)
         return 1;
-    /* Protected directory tree. */
     if (KOLSON_PROT_DIR[0] && starts_with(path, KOLSON_PROT_DIR))
         return 1;
-    /* Common integrity/tamper file names anywhere on disk. */
     static const char *names[] = {
         "libkolson.sig", "kolson.sig", "client.sig", "integrity.sig",
         "protection.dat", "tamper.dat", "client_check.bin",
@@ -105,9 +151,6 @@ int __system_property_get(const char *name, char *value) {
     if (!real_sys_prop_get)
         real_sys_prop_get = (sys_prop_get_t)real_dlsym_next("__system_property_get");
 
-    /* Protection reads fingerprint/device props to bind the client to a
-     * device and to detect rooted/tampered environments. Return a generic
-     * emulator-like identity so nothing matches its allow/deny lists. */
     if (is_benign_prop(name)) {
         if (strcmp(name, "ro.build.fingerprint") == 0) {
             strncpy(value, g_fake_fingerprint, PROP_VALUE_MAX);
@@ -123,18 +166,25 @@ int __system_property_get(const char *name, char *value) {
 }
 
 /* ------------------------------------------------------------------ */
-/* File access — hide integrity/tamper files                          */
+/* File access — hide integrity/tamper files and /proc/self/maps      */
 
 typedef FILE *(*fopen_t)(const char *, const char *);
 static fopen_t real_fopen;
 
 FILE *fopen(const char *path, const char *mode) {
     if (!real_fopen) real_fopen = (fopen_t)real_dlsym_next("fopen");
+    FILE *fp = real_fopen(path, mode);
+    if (!fp) return NULL;
+
+    if (path && strstr(path, "/proc/self/maps")) {
+        add_filtered_stream(fp);
+    }
     if (is_protected_path(path)) {
+        fclose(fp);
         errno = ENOENT;
         return NULL;
     }
-    return real_fopen(path, mode);
+    return fp;
 }
 
 #if defined(__USE_LARGEFILE64) || defined(__ANDROID__)
@@ -142,8 +192,17 @@ typedef FILE *(*fopen64_t)(const char *, const char *);
 static fopen64_t real_fopen64;
 FILE *fopen64(const char *path, const char *mode) {
     if (!real_fopen64) real_fopen64 = (fopen64_t)real_dlsym_next("fopen64");
-    if (is_protected_path(path)) { errno = ENOENT; return NULL; }
-    return real_fopen64(path, mode);
+    FILE *fp = real_fopen64(path, mode);
+    if (!fp) return NULL;
+    if (path && strstr(path, "/proc/self/maps")) {
+        add_filtered_stream(fp);
+    }
+    if (is_protected_path(path)) {
+        fclose(fp);
+        errno = ENOENT;
+        return NULL;
+    }
+    return fp;
 }
 #endif
 
@@ -157,6 +216,9 @@ int open(const char *pathname, int flags, ...) {
     va_start(ap, flags);
     int fd = real_open(pathname, flags, ap);
     va_end(ap);
+    if (fd >= 0 && pathname && strstr(pathname, "/proc/self/maps")) {
+        add_filtered_fd(fd);
+    }
     return fd;
 }
 
@@ -212,6 +274,54 @@ int __xstat(int ver, const char *pathname, struct stat *statbuf) {
 #endif
 
 /* ------------------------------------------------------------------ */
+/* fgets — filter /proc/self/maps lines that mention our library      */
+
+typedef char *(*fgets_t)(char *, int, FILE *);
+static fgets_t real_fgets;
+
+char *fgets(char *s, int size, FILE *stream) {
+    if (!real_fgets) real_fgets = (fgets_t)real_dlsym_next("fgets");
+    char *result = real_fgets(s, size, stream);
+    if (result && is_filtered_stream(stream)) {
+        while (result && strstr(s, "libkolson-bypass")) {
+            result = real_fgets(s, size, stream);
+        }
+    }
+    return result;
+}
+
+/* read — filter /proc/self/maps fd-based reads                       */
+
+typedef ssize_t (*read_t)(int, void *, size_t);
+static read_t real_read;
+
+ssize_t read(int fd, void *buf, size_t count) {
+    if (!real_read) real_read = (read_t)real_dlsym_next("read");
+    ssize_t n = real_read(fd, buf, count);
+    if (n > 0 && buf && is_filtered_fd(fd)) {
+        char *p = (char *)buf;
+        char *line_start = p;
+        char *out = p;
+        char *end = p + n;
+        while (line_start < end) {
+            char *nl = memchr(line_start, '\n', end - line_start);
+            size_t line_len = (nl ? (size_t)(nl - line_start + 1) : (size_t)(end - line_start));
+            char saved = line_start[line_len - 1];
+            line_start[line_len - 1] = '\0';
+            if (!hide_maps_line(line_start)) {
+                size_t copy_len = line_len;
+                if (out != line_start) memmove(out, line_start, copy_len);
+                out += copy_len;
+            }
+            line_start[line_len - 1] = saved;
+            line_start += line_len;
+        }
+        n = (ssize_t)(out - (char *)buf);
+    }
+    return n;
+}
+
+/* ------------------------------------------------------------------ */
 /* Networking — neizzir dm phone-home                                 */
 
 typedef ssize_t (*sendto_t)(int, const void *, size_t, int,
@@ -221,14 +331,10 @@ static sendto_t real_sendto;
 ssize_t sendto(int sockfd, const void *buf, size_t len, int flags,
                const struct sockaddr *dest_addr, socklen_t addrlen) {
     if (!real_sendto) real_sendto = (sendto_t)real_dlsym_next("sendto");
-    /* If the target resolves to neizzir dm, drop the check payload but
-     * report success so the client's login/send path doesn't error out.
-     * The real IP/port of neizzir dm goes here once you capture it. */
     if (dest_addr && addrlen >= sizeof(sa_family_t) &&
         dest_addr->sa_family == AF_INET) {
         const struct sockaddr_in *sin = (const struct sockaddr_in *)dest_addr;
         if (sin->sin_port == 0 /* fill in real port: htons(NEIZZIR_PORT) */) {
-            /* drop, pretend sent */
             return (ssize_t)len;
         }
     }
@@ -242,8 +348,6 @@ static recvfrom_t real_recvfrom;
 ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags,
                  struct sockaddr *src_addr, socklen_t *addrlen) {
     if (!real_recvfrom) real_recvfrom = (recvfrom_t)real_dlsym_next("recvfrom");
-    /* Empty response to neizzir dm: the login-check code reads 0 bytes and
-     * can be hooked (protection.c) to treat that as "already authorized". */
     (void)buf; (void)len; (void)flags; (void)src_addr; (void)addrlen;
     if (real_recvfrom) {
         ssize_t n = real_recvfrom(sockfd, buf, len, flags, src_addr, addrlen);

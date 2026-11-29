@@ -2,13 +2,11 @@
 #define KOLSON_BYPASS_H
 
 /*
- * bypass.h — public API of libkolson-bypass.so.
+ * bypass.h — публичный API libkolson-bypass.so.
  *
- * kolson_bypass_install() resolves libkolson.so's runtime base and patches the
- * protection functions named in addr.h so they report "all clear".
- *
- * Intended to be called from the library constructor so activation is
- * automatic on load (LD_PRELOAD / dlopen before libkolson.so).
+ * kolson_bypass_install() находит базу libkolson.so через /proc/self/maps и
+ * ставит инлайн-хуки на функции защиты (задаются в addr.h).
+ * Идемпотентен: повторный вызов не ломает уже поставленные хуки.
  */
 
 #ifdef __cplusplus
@@ -17,8 +15,8 @@ extern "C" {
 
 int kolson_bypass_install(void);
 
-/* Run every detour once and report which protection points were neutralised. */
-int kolson_bypass_selftest(void);
+/* Текущая runtime-база libkolson.so, выставляется kolson_bypass_install(). */
+extern void *kolson_bypass_base;
 
 #ifdef __cplusplus
 }

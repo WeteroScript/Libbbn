@@ -4,15 +4,15 @@
 #include "protection.h"
 
 /*
- * bypass.c — library entry point.
+ * bypass.c — точка входа библиотеки.
  *
- * The constructor runs when the bypass library is mapped into the target
- * process (LD_PRELOAD or dlopen before libkolson.so). It locates libkolson.so
- * in /proc/self/maps and installs the inline hooks defined in protection.c.
+ * Два пути загрузки:
+ *   1. JNI (System.loadLibrary("kolson-bypass")) — JNI_OnLoad в jni_gui.c
+ *      вызывает kolson_bypass_install() и показывает GUI-диалог.
+ *   2. LD_PRELOAD / ранний dlopen — конструктор ниже вызывает
+ *      kolson_bypass_install() (GUI не показывается, JVM ещё нет).
  *
- * The libc-boundary interposition in interpose.c activates automatically by
- * symbol interposition as soon as the library is loaded — no constructor
- * needed for that part.
+ * Инсталлятор идемпотентен: хуки ставятся один раз.
  */
 
 static int bypass_initialized = 0;
@@ -26,7 +26,6 @@ static void kolson_bypass_init(void) {
 
 __attribute__((destructor))
 static void kolson_bypass_fini(void) {
-    /* No unhook by design: once the checks are neutralised they stay that way
-     * for the lifetime of the process. */
+    /* Хуки остаются до конца процесса. */
     (void)bypass_initialized;
 }

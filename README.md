@@ -14,7 +14,9 @@ shared library (Android API 24, NDK r27) decompiled with Ghidra 12.1.4.
   - `REPORT.md` — import surface, obfuscation patterns, entry points, next steps.
 - `bypass/` — `libkolson-bypass.so`, a separate AArch64 Android library that
   disables the protection in `libkolson.so` (client check, neizzir dm login /
-  heartbeat, fingerprinting, integrity files, phone-home sockets).
+  heartbeat, fingerprinting, integrity files, phone-home sockets). Loaded via
+  `JNI_OnLoad` it also shows a GUI notification ("Библиотека загружена") with
+  an "Ок" button.
 - `scripts/index_decompilation.py` — index generator.
 
 ## Library at a glance
@@ -36,10 +38,16 @@ natural starting point for the Java-facing surface.
 
 To build the bypass, see `bypass/README.md`: fill `bypass/addr.h` with the real
 addresses from your disassembly of `libkolson.so`, build with the NDK
-(`arm64-v8a`, `android-24`), and load `libkolson-bypass.so` before
-`libkolson.so` via `LD_PRELOAD` or an early `dlopen`. The constructor resolves
-libkolson's runtime base from `/proc/self/maps` and installs the hooks
-automatically.
+(`arm64-v8a`, `android-24`), and load it via one of two paths:
+
+- **JNI_OnLoad (основной, с GUI)** — `System.loadLibrary("kolson-bypass")`
+  из целевого приложения. `JNI_OnLoad` ставит хуки защиты и показывает
+  `AlertDialog` «Библиотека загружена. Защита клиента, neizzir dm и проверка
+  входа отключены.» с кнопкой «Ок» внизу экрана.
+- **LD_PRELOAD / ранний dlopen** — только хуки, без GUI (JVM ещё нет).
+
+Конструктор и `JNI_OnLoad` разрешают базу `libkolson.so` из
+`/proc/self/maps` и ставят хуки автоматически.
 
 No original binary is included — pseudocode is heuristic output, not
 guaranteed to match the original source.

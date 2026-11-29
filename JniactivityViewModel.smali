@@ -722,8 +722,8 @@
 
     invoke-static {v0, v2, v1, v3, v2}, Lcom/blackhub/bronline/game/core/extension/ViewModelExtensionKt;->launchOnDefault$default(Landroidx/lifecycle/ViewModel;Lkotlinx/coroutines/CoroutineStart;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
 
-    move-object v15, p1
-    invoke-static {v15}, Lcom/blackhub/bronline/bypass/BypassLoader;->init(Landroid/content/Context;)V
+    move-object v0, p1
+    invoke-static {v0}, Lcom/blackhub/bronline/bypass/BypassLoader;->init(Landroid/content/Context;)V
 
     return-void
 .end method

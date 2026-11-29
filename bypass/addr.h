@@ -16,7 +16,10 @@
  */
 
 /* JNI entry / native registration (decompiled/libkolson/pseudocode/part_034.c) */
-#define KOLSON_VA_JNI_ONLOAD          0x00000000003a8684ULL
+/* НЕ хукаем JNI_OnLoad libkolson.so — пусть библиотека инициализируется
+ * нормально (Neizzir DM сервер и функционал работают). Адрес обнулен, чтобы
+ * install_hook() пропустил его. */
+#define KOLSON_VA_JNI_ONLOAD          0x0ULL
 
 /* Protection init called from JNI_OnLoad (heuristic names, verify in disasm) */
 #define KOLSON_VA_PROTECTION_INIT     0x0ULL   /* FUN_004b79d4  (verify) */

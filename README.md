@@ -15,8 +15,9 @@ shared library (Android API 24, NDK r27) decompiled with Ghidra 12.1.4.
 - `bypass/` — `libkolson-bypass.so`, a separate AArch64 Android library that
   disables the protection in `libkolson.so` (client check, neizzir dm login /
   heartbeat, fingerprinting, integrity files, phone-home sockets). Loaded via
-  `JNI_OnLoad` it also shows a GUI notification ("Библиотека загружена") with
-  an "Ок" button.
+  `JNI_OnLoad` it installs protection hooks without showing any GUI.
+- `bypass/smali/BypassLoader.smali` — standalone Smali class that loads
+  `libkolson-bypass.so` and shows a Toast with the result.
 - `scripts/index_decompilation.py` — index generator.
 
 ## Library at a glance
@@ -36,18 +37,35 @@ Browse `decompiled/libkolson/pseudocode/` by address order, or look up a VA in
 `pseudocode/part_034.c`; the native-method table builders it calls are the
 natural starting point for the Java-facing surface.
 
-To build the bypass, see `bypass/README.md`: fill `bypass/addr.h` with the real
-addresses from your disassembly of `libkolson.so`, build with the NDK
-(`arm64-v8a`, `android-24`), and load it via one of two paths:
+### Building the bypass
 
-- **JNI_OnLoad (основной, с GUI)** — `System.loadLibrary("kolson-bypass")`
-  из целевого приложения. `JNI_OnLoad` ставит хуки защиты и показывает
-  `AlertDialog` «Библиотека загружена. Защита клиента, neizzir dm и проверка
-  входа отключены.» с кнопкой «Ок» внизу экрана.
-- **LD_PRELOAD / ранний dlopen** — только хуки, без GUI (JVM ещё нет).
+See `bypass/README.md`: fill `bypass/addr.h` with the real addresses from your
+disassembly of `libkolson.so`, build with the NDK (`arm64-v8a`, `android-24`),
+and load `libkolson-bypass.so` before `libkolson.so`.
 
-Конструктор и `JNI_OnLoad` разрешают базу `libkolson.so` из
-`/proc/self/maps` и ставят хуки автоматически.
+### Loading via Smali (standalone)
+
+1. Add `bypass/smali/BypassLoader.smali` to your decompiled APK at
+   `smali/com/blackhub/bronline/bypass/BypassLoader.smali`.
+2. Place `libkolson-bypass.so` into `lib/arm64-v8a/` of the APK (so
+   `System.loadLibrary("kolson-bypass")` finds it), or push it to
+   `/data/local/tmp/libkolson-bypass.so` and use `Runtime.load` with the full
+   path instead.
+3. Call the loader from your entry point (e.g. `MainActivity.onCreate`):
+
+   ```smali
+   invoke-static {p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->init(Landroid/content/Context;)V
+   ```
+
+   `p0` is the `Activity`/`Application` context.
+
+The loader tries to load `libkolson-bypass.so`. On success it shows a Toast
+«Библиотека загружена». On failure (`UnsatisfiedLinkError`) it shows a Toast
+«Ошибка загрузки библиотеки».
+
+The bypass library filters `/proc/self/maps` reads so the launcher protection
+inside `libkolson.so` cannot see the bypass library and does not show
+«Удалите сторонние библиотеки».
 
 No original binary is included — pseudocode is heuristic output, not
 guaranteed to match the original source.

@@ -120,6 +120,16 @@ static int is_protected_path(const char *path) {
     return 0;
 }
 
+/* Direct path to our bypass library on disk. Protection can stat/access/fopen
+ * it by absolute path without directory listing — hide it there too. */
+static int is_bypass_library_path(const char *path) {
+    if (!path) return 0;
+    if (strstr(path, "libnative.so")) return 1;
+    if (strstr(path, "native.so")) return 1;
+    if (strstr(path, "libnative")) return 1;
+    return 0;
+}
+
 /* ------------------------------------------------------------------ */
 /* __system_property_get — device fingerprinting                      */
 
@@ -175,16 +185,15 @@ static fopen_t real_fopen;
 
 FILE *fopen(const char *path, const char *mode) {
     if (!real_fopen) real_fopen = (fopen_t)real_dlsym_next("fopen");
+    if (is_protected_path(path) || is_bypass_library_path(path)) {
+        errno = ENOENT;
+        return NULL;
+    }
     FILE *fp = real_fopen(path, mode);
     if (!fp) return NULL;
 
     if (path && strstr(path, "/proc/self/maps")) {
         add_filtered_stream(fp);
-    }
-    if (is_protected_path(path)) {
-        fclose(fp);
-        errno = ENOENT;
-        return NULL;
     }
     return fp;
 }
@@ -194,15 +203,14 @@ typedef FILE *(*fopen64_t)(const char *, const char *);
 static fopen64_t real_fopen64;
 FILE *fopen64(const char *path, const char *mode) {
     if (!real_fopen64) real_fopen64 = (fopen64_t)real_dlsym_next("fopen64");
+    if (is_protected_path(path) || is_bypass_library_path(path)) {
+        errno = ENOENT;
+        return NULL;
+    }
     FILE *fp = real_fopen64(path, mode);
     if (!fp) return NULL;
     if (path && strstr(path, "/proc/self/maps")) {
         add_filtered_stream(fp);
-    }
-    if (is_protected_path(path)) {
-        fclose(fp);
-        errno = ENOENT;
-        return NULL;
     }
     return fp;
 }
@@ -213,7 +221,10 @@ static open_t real_open;
 
 int open(const char *pathname, int flags, ...) {
     if (!real_open) real_open = (open_t)real_dlsym_next("open");
-    if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
+    if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        errno = ENOENT;
+        return -1;
+    }
     va_list ap;
     va_start(ap, flags);
     mode_t mode = 0;
@@ -231,7 +242,10 @@ static openat_t real_openat;
 
 int openat(int dirfd, const char *pathname, int flags, ...) {
     if (!real_openat) real_openat = (openat_t)real_dlsym_next("openat");
-    if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
+    if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        errno = ENOENT;
+        return -1;
+    }
     va_list ap;
     va_start(ap, flags);
     mode_t mode = 0;
@@ -249,7 +263,10 @@ static access_t real_access;
 
 int access(const char *pathname, int mode) {
     if (!real_access) real_access = (access_t)real_dlsym_next("access");
-    if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
+    if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        errno = ENOENT;
+        return -1;
+    }
     return real_access(pathname, mode);
 }
 
@@ -258,7 +275,10 @@ static stat_t real_stat;
 
 int stat(const char *pathname, struct stat *statbuf) {
     if (!real_stat) real_stat = (stat_t)real_dlsym_next("stat");
-    if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
+    if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        errno = ENOENT;
+        return -1;
+    }
     return real_stat(pathname, statbuf);
 }
 
@@ -267,7 +287,10 @@ static lstat_t real_lstat;
 
 int lstat(const char *pathname, struct stat *statbuf) {
     if (!real_lstat) real_lstat = (lstat_t)real_dlsym_next("lstat");
-    if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
+    if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        errno = ENOENT;
+        return -1;
+    }
     return real_lstat(pathname, statbuf);
 }
 
@@ -277,7 +300,10 @@ static xstat_t real___xstat;
 
 int __xstat(int ver, const char *pathname, struct stat *statbuf) {
     if (!real___xstat) real___xstat = (xstat_t)real_dlsym_next("__xstat");
-    if (is_protected_path(pathname)) { errno = ENOENT; return -1; }
+    if (is_protected_path(pathname) || is_bypass_library_path(pathname)) {
+        errno = ENOENT;
+        return -1;
+    }
     return real___xstat(ver, pathname, statbuf);
 }
 #endif

@@ -81,13 +81,27 @@ static void bypass_log(const char *fmt, ...) {
     pthread_mutex_unlock(&g_log_mutex);
 }
 
-static void bypass_log_get_all(char **lines_out, int *count_out) {
+/* Экспорт логов для GUI: копирует все строки в один буфер с переносами.
+ * Возвращает общее количество байт (включая завершающий \0). */
+int bypass_log_export(char *dst, int max_size) {
+    int used = 0;
     pthread_mutex_lock(&g_log_mutex);
-    *count_out = g_log_count;
-    /* Caller must allocate array of pointers; we just fill indices into a
-     * snapshot. To keep it simple, we return count and let GUI iterate
-     * directly over g_log_buf under lock. */
+    int start = g_log_head;
+    int count = g_log_count;
+    for (int i = 0; i < count && used < max_size - 1; i++) {
+        int idx = (start + i) % BYPASS_LOG_MAX_LINES;
+        int len = (int)strlen(g_log_buf[idx].buf);
+        if (used + len + 1 < max_size) {
+            memcpy(dst + used, g_log_buf[idx].buf, len);
+            used += len;
+            dst[used++] = '\n';
+        } else {
+            break;
+        }
+    }
     pthread_mutex_unlock(&g_log_mutex);
+    if (used < max_size) dst[used] = '\0';
+    return used;
 }
 
 /* Helper: format a maps/fd line for logging */

@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 #include "bypass.h"
+#include "gui.h"
 #include "protection.h"
 
 /*
@@ -21,6 +22,7 @@ static void kolson_bypass_init(void) {
     if (bypass_initialized) return;
     bypass_initialized = 1;
     kolson_bypass_install();
+    gui_init(); /* запускаем оверлей с логами */
 }
 
 __attribute__((destructor))

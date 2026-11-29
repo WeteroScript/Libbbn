@@ -24,6 +24,7 @@ add_library(native SHARED
     protection.c
     arch_arm64.c
     interpose.c
+    gui.c
 )
 
 target_include_directories(native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -33,7 +34,7 @@ target_compile_options(native PRIVATE
 )
 
 target_link_libraries(native PRIVATE
-    android log dl
+    android log dl EGL GLESv2
 )
 
 target_compile_definitions(native PRIVATE __ANDROID__)

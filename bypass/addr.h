@@ -25,7 +25,8 @@
  * It calls FUN_003c8bd8 and must remain original; do not hook it. */
 #define KOLSON_VA_PROTECTION_INIT     0x002C87E0ULL
 
-/* Client integrity / tamper check — подтверждено .dynsym */
+/* FUN_003c928c initializes KOLSON_WEAPON loader hooks and resolves callbacks
+ * in libblackrussia-client.so. Deliberately not hooked. */
 #define KOLSON_VA_CLIENT_CHECK        0x002C928CULL
 
 /* neizzir dm login — подтверждено .dynsym */

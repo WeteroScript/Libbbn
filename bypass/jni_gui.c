@@ -4,8 +4,6 @@
 #include "bypass.h"
 #include "protection.h"
 #include "gui.h"
-#include <string.h>
-#include <android/log.h>
 
 extern int bypass_log_export(char *dst, int max_size);
 

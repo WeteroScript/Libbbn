@@ -21,10 +21,12 @@ endif()
 add_library(native SHARED
     bypass.c
     jni_gui.c
+    module_diag.c
     protection.c
     arch_arm64.c
     interpose.c
     gui.c
+    inline_hook_arm64.c
 )
 
 target_include_directories(native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

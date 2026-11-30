@@ -2,101 +2,96 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <string.h>
-#include <errno.h>
+#include <stdint.h>
 #include "arch_arm64.h"
 
-/*
- * arch_arm64.c — AArch64 inline hook engine.
- *
- * Overwrites the first copied_bytes of `target` with an unconditional branch
- * to `detour`. The copied bytes are executed from a trampoline, which then
- * branches back to target + copied_bytes so the original function body runs.
- * Returns a callable trampoline via orig_out that invokes the original code.
- *
- * Limitations (documented, not silent):
- *   - The first copied_bytes are copied verbatim. If any is PC-relative
- *     (e.g. ADRP/ADD literal pairs, B/BL with a target inside the copied
- *     region) the trampoline will miscompute. Hook functions whose prologue
-     is PC-relative-safe, or fix up the trampoline by hand.
- *   - Direct branch reaches +-128 MB. Detours beyond that return -1; use a
- *     jump island allocated near the target (not implemented here).
+/* AArch64: LDR X17, #8; BR X17; .quad destination.
+ * An absolute jump avoids the +/-128 MiB limit of a B instruction.
  */
+#define PATCH_SIZE 16
 
-static long g_pagesize = 4096;
-
-static int make_rwx(void *addr, size_t len) {
-    long ps = g_pagesize;
-    uintptr_t start = (uintptr_t)addr & ~(uintptr_t)(ps - 1);
-    uintptr_t end = ((uintptr_t)addr + len + (uintptr_t)(ps - 1)) & ~(uintptr_t)(ps - 1);
-    return mprotect((void *)start, end - start, PROT_READ | PROT_WRITE | PROT_EXEC);
+static size_t page_size(void) {
+    long ps = sysconf(_SC_PAGESIZE);
+    return ps > 0 ? (size_t)ps : 4096;
 }
 
-static int restore_rx(void *addr, size_t len) {
-    long ps = g_pagesize;
-    uintptr_t start = (uintptr_t)addr & ~(uintptr_t)(ps - 1);
-    uintptr_t end = ((uintptr_t)addr + len + (uintptr_t)(ps - 1)) & ~(uintptr_t)(ps - 1);
-    return mprotect((void *)start, end - start, PROT_READ | PROT_EXEC);
+static int protect_range(void *addr, size_t len, int prot) {
+    size_t ps = page_size();
+    uintptr_t begin = (uintptr_t)addr & ~(uintptr_t)(ps - 1);
+    uintptr_t end = ((uintptr_t)addr + len + ps - 1) & ~(uintptr_t)(ps - 1);
+    return mprotect((void *)begin, end - begin, prot);
 }
 
-/* Branch (B) encoding: 0x50000000 | imm26, imm26 = (dst - pc) / 4, 26-bit signed. */
-static int branch_reachable(void *pc, void *dst) {
-    int64_t off = ((int64_t)(uintptr_t)dst - (int64_t)(uintptr_t)pc) / 4;
-    return off >= -0x2000000LL && off <= 0x1FFFFFFFLL;
+static void write_absolute_jump(void *location, const void *destination) {
+    const uint32_t ldr_x17 = 0x58000051u; /* LDR X17, #8 */
+    const uint32_t br_x17 = 0xD61F0220u;  /* BR X17 */
+    uint64_t address = (uint64_t)(uintptr_t)destination;
+    uint8_t *p = (uint8_t *)location;
+    memcpy(p, &ldr_x17, sizeof(ldr_x17));
+    memcpy(p + 4, &br_x17, sizeof(br_x17));
+    memcpy(p + 8, &address, sizeof(address));
 }
 
-static uint32_t make_branch(void *pc, void *dst) {
-    int64_t off = ((int64_t)(uintptr_t)dst - (int64_t)(uintptr_t)pc) / 4;
-    return 0x50000000u | ((uint32_t)off & 0x3FFFFFFu);
+/* The trampoline can copy only position-independent instructions verbatim.
+ * Reject PC-relative instructions rather than executing corrupted code.
+ */
+static int is_pc_relative(uint32_t insn) {
+    if ((insn & 0x9F000000u) == 0x10000000u || /* ADR */
+        (insn & 0x9F000000u) == 0x90000000u || /* ADRP */
+        (insn & 0x3B000000u) == 0x18000000u || /* LDR literal */
+        (insn & 0x7C000000u) == 0x14000000u || /* B / BL */
+        (insn & 0xFF000010u) == 0x54000000u || /* B.cond */
+        (insn & 0x7E000000u) == 0x34000000u || /* CBZ / CBNZ */
+        (insn & 0x7E000000u) == 0x36000000u) { /* TBZ / TBNZ */
+        return 1;
+    }
+    return 0;
 }
 
 int kh_hook(void *target, void *detour, void **orig_out) {
     if (!target || !detour) return -1;
 
-    const size_t copied_bytes = 16; /* 4 AArch64 instructions */
-    uint8_t orig_insns[copied_bytes];
-    memcpy(orig_insns, target, copied_bytes);
+    uint8_t original[PATCH_SIZE];
+    memcpy(original, target, sizeof(original));
 
-    if (!branch_reachable(target, detour)) {
-        /* Detour out of +-128 MB: needs a jump island near target. Not built. */
+    void *trampoline = NULL;
+    if (orig_out) {
+        *orig_out = NULL;
+        for (size_t i = 0; i < PATCH_SIZE; i += sizeof(uint32_t)) {
+            uint32_t insn;
+            memcpy(&insn, original + i, sizeof(insn));
+            if (is_pc_relative(insn)) return -1;
+        }
+
+        size_t ps = page_size();
+        trampoline = mmap(NULL, ps, PROT_READ | PROT_WRITE,
+                          MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (trampoline == MAP_FAILED) return -1;
+
+        memcpy(trampoline, original, PATCH_SIZE);
+        write_absolute_jump((uint8_t *)trampoline + PATCH_SIZE,
+                            (uint8_t *)target + PATCH_SIZE);
+        __builtin___clear_cache(trampoline, (uint8_t *)trampoline + 2 * PATCH_SIZE);
+        if (mprotect(trampoline, ps, PROT_READ | PROT_EXEC) != 0) {
+            munmap(trampoline, ps);
+            return -1;
+        }
+    }
+
+    if (protect_range(target, PATCH_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) {
+        if (trampoline) munmap(trampoline, page_size());
         return -1;
     }
 
-    void *tramp = mmap(NULL, g_pagesize, PROT_READ | PROT_WRITE | PROT_EXEC,
-                       MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (tramp == MAP_FAILED) return -1;
-
-    if (make_rwx(tramp, g_pagesize) != 0) {
-        munmap(tramp, g_pagesize);
-        return -1;
-    }
-
-    if (make_rwx(target, copied_bytes) != 0) {
-        munmap(tramp, g_pagesize);
-        return -1;
-    }
-
-    /* Trampoline: [orig insns] [B back to target + copied_bytes] */
-    uint32_t *tr = (uint32_t *)tramp;
-    memcpy(tr, orig_insns, copied_bytes);
-    uint32_t *back = (uint32_t *)((uint8_t *)tramp + copied_bytes);
-    *back = make_branch((void *)back, (void *)((uint8_t *)target + copied_bytes));
-
-    /* Target: [B detour] [original bytes 16..] */
-    uint32_t *t = (uint32_t *)target;
-    t[0] = make_branch(target, detour);
-
-    __builtin___clear_cache(tramp, tramp + g_pagesize);
-    __builtin___clear_cache(target, (void *)((uint8_t *)target + copied_bytes));
-
-    if (orig_out) *orig_out = (void (*)(void))tramp;
-
-    restore_rx(target, copied_bytes);
-    /* leave trampoline rwx (it's code); fine. */
+    if (orig_out) *orig_out = trampoline;
+    write_absolute_jump(target, detour);
+    __builtin___clear_cache(target, (uint8_t *)target + PATCH_SIZE);
+    protect_range(target, PATCH_SIZE, PROT_READ | PROT_EXEC);
     return 0;
 }
 
 int kh_unhook(void *target) {
-    /* Restore is lossy without saved bytes; not implemented. Keep simple. */
+    /* The original bytes are not retained for restoration. */
     (void)target;
     return -1;
 }

@@ -13,6 +13,7 @@
 
 #include "gui.h"
 #include "arch_arm64.h"
+#include <android/log.h>
 
 /* Экспортированные функции из interpose.c */
 extern void bypass_log(const char *fmt, ...);
@@ -22,20 +23,14 @@ extern int bypass_log_export(char *dst, int max_size);
 /* Отладочное логирование в файл (пишем сразу, минуя кольцевой буфер) */
 
 static void gui_debug_log(const char *fmt, ...) {
-    FILE *f = fopen("/sdcard/Download/bypass_gui_debug.txt", "a");
-    if (!f) f = fopen("/storage/emulated/0/Download/bypass_gui_debug.txt", "a");
-    if (!f) return;
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(f, fmt, ap);
+    __android_log_vprint(ANDROID_LOG_INFO, "libnative", fmt, ap);
     va_end(ap);
-    fprintf(f, "\n");
-    fflush(f);
-    fclose(f);
 }
 
 /* ------------------------------------------------------------------ */
-/* Инлайн-хук eglSwapBuffers для arm64 (через kh_hook из arch_arm64.c)  */
+/* Инлайн-хук eglSwapBuffers для arm64 (OneShot/Dobby стиль)            */
 /* Символьная интерпозиция не работает: игра кэширует адрес из          */
 /* libEGL.so напрямую, поэтому перезаписываем инструкции в памяти.      */
 
@@ -47,28 +42,22 @@ static void *g_libegl_handle = NULL;
 
 /* Наша функция-хук (такая же сигнатура, как eglSwapBuffers) */
 static EGLBoolean gui_eglSwapBuffers_hook(EGLDisplay dpy, EGLSurface surf) {
-    gui_debug_log("[GUI] eglSwapBuffers hook called dpy=%p surf=%p",
-                  (void *)dpy, (void *)surf);
-
-    EGLint w = 0, h = 0;
-    if (surf != EGL_NO_SURFACE) {
-        eglQuerySurface(dpy, surf, EGL_WIDTH, &w);
-        eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
+    static int first_frame = 1;
+    if (eglGetCurrentContext() != EGL_NO_CONTEXT &&
+        eglGetCurrentSurface(EGL_DRAW) == surf &&
+        dpy != EGL_NO_DISPLAY && surf != EGL_NO_SURFACE) {
+        EGLint w = 0, h = 0;
+        if (eglQuerySurface(dpy, surf, EGL_WIDTH, &w) == EGL_TRUE &&
+            eglQuerySurface(dpy, surf, EGL_HEIGHT, &h) == EGL_TRUE &&
+            w > 0 && h > 0) {
+            if (first_frame) {
+                gui_debug_log("[GUI] first EGL frame %dx%d, drawing before swap", w, h);
+                first_frame = 0;
+            }
+            gui_draw_frame(w, h);
+        }
     }
-
-    EGLBoolean result = EGL_FALSE;
-    if (g_eglSwapBuffers_orig) {
-        result = g_eglSwapBuffers_orig(dpy, surf);
-    }
-
-    gui_debug_log("[GUI] eglSwapBuffers hook result=%d w=%d h=%d",
-                  (int)result, w, h);
-
-    if (w > 0 && h > 0) {
-        gui_draw_frame(w, h);
-    }
-
-    return result;
+    return g_eglSwapBuffers_orig ? g_eglSwapBuffers_orig(dpy, surf) : EGL_FALSE;
 }
 
 /* Установить инлайн-хук на eglSwapBuffers в libEGL.so */
@@ -78,6 +67,7 @@ static void gui_install_inline_hook(void) {
     g_libegl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
     if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
     if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL.so", RTLD_NOW | RTLD_LOCAL);
 
     if (!g_libegl_handle) {
         gui_debug_log("[GUI] Cannot open libEGL.so");
@@ -97,9 +87,7 @@ static void gui_install_inline_hook(void) {
     gui_debug_log("[GUI] Found eglSwapBuffers at %p in libEGL.so", addr);
     bypass_log("[GUI] Found eglSwapBuffers at %p", addr);
 
-    /* kh_hook возвращает trampoline в orig_out — это вызывает оригинальные
-       инструкции, затем ветвит к addr+16. Используем его как g_eglSwapBuffers_orig. */
-    if (kh_hook(addr, gui_eglSwapBuffers_hook, &g_inline_trampoline) == 0) {
+    if (kh_hook(addr, (void *)gui_eglSwapBuffers_hook, &g_inline_trampoline) == 0) {
         g_eglSwapBuffers_orig = (EGLSwapBuffersOrigProc)g_inline_trampoline;
         gui_debug_log("[GUI] Inline hook installed: trampoline=%p",
                       g_inline_trampoline);
@@ -133,6 +121,7 @@ static const char *g_fs_src =
     "}\n";
 
 static GLuint g_prog = 0;
+static GLuint g_vbo = 0;
 static GLint g_loc_proj = -1;
 static GLint g_loc_pos = -1;
 static GLint g_loc_col = -1;
@@ -141,16 +130,113 @@ static GLint g_loc_col = -1;
 /* Состояние GUI                                                      */
 
 static int g_gui_initialized = 0;
-static int g_gui_visible = 1;
+static int g_gui_visible = 0;
 static int g_window_w = 0;
 static int g_window_h = 0;
 
-static float g_circle_x = 40.0f;
-static float g_circle_y = 40.0f;
-static float g_circle_r = 26.0f;
-static int g_circle_pressed = 0;
+static float g_circle_x = 64.0f;
+static float g_circle_y = 64.0f;
+static const float g_circle_r = 46.0f;
+static int g_position_set = 0;
+static int g_touch_target = 0;
+static float g_drag_offset_x = 0.0f;
+static float g_drag_offset_y = 0.0f;
+static float g_touch_down_x = 0.0f;
+static float g_touch_down_y = 0.0f;
+static int g_was_dragged = 0;
+static pthread_mutex_t g_ui_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static float g_log_scroll = 0.0f;
+
+/* Match the drawable dimensions, not device density, when hit-testing. */
+static float clampf(float value, float minimum, float maximum) {
+    return fmaxf(minimum, fminf(value, maximum));
+}
+
+static int inside_rect(float x, float y, float left, float bottom,
+                       float width, float height) {
+    return x >= left && x <= left + width &&
+           y >= bottom && y <= bottom + height;
+}
+
+/* Return 0=not handled, 1=consumed, 2=copy logs, 3=scan directories. */
+int gui_touch_event(int action, float x, float y, int view_w, int view_h) {
+    if (view_w <= 0 || view_h <= 0) return 0;
+    pthread_mutex_lock(&g_ui_mutex);
+    const int width = g_window_w;
+    const int height = g_window_h;
+    if (width <= 0 || height <= 0) {
+        pthread_mutex_unlock(&g_ui_mutex);
+        return 0;
+    }
+    const float px = x * width / view_w;
+    const float py = (view_h - y) * height / view_h;
+    const float panel_x = width * 0.05f;
+    const float panel_y = height * 0.08f;
+    const float panel_w = width * 0.90f;
+    const float panel_h = height * 0.80f;
+    const float button_w = 70.0f, button_h = 26.0f;
+    const float button_y = panel_y + panel_h - 30.0f;
+    const float close_x = panel_x + panel_w - button_w - 12.0f;
+    const float copy_x = close_x - button_w - 10.0f;
+    const float scan_x = copy_x - button_w - 10.0f;
+    int result = 0;
+
+    if (action == 0) { /* ACTION_DOWN */
+        const float dx = px - g_circle_x, dy = py - g_circle_y;
+        if (dx * dx + dy * dy <= g_circle_r * g_circle_r) {
+            g_touch_target = 1;
+            g_drag_offset_x = dx;
+            g_drag_offset_y = dy;
+            g_touch_down_x = px;
+            g_touch_down_y = py;
+            g_was_dragged = 0;
+        } else if (g_gui_visible &&
+                   inside_rect(px, py, panel_x, panel_y, panel_w, panel_h)) {
+            if (inside_rect(px, py, close_x, button_y, button_w, button_h))
+                g_touch_target = 2;
+            else if (inside_rect(px, py, copy_x, button_y, button_w, button_h))
+                g_touch_target = 3;
+            else if (inside_rect(px, py, scan_x, button_y, button_w, button_h))
+                g_touch_target = 4;
+            else g_touch_target = 5;
+        } else g_touch_target = 0;
+        result = g_touch_target ? 1 : 0;
+    } else if (action == 2) { /* ACTION_MOVE */
+        if (g_touch_target == 1) {
+            if (fabsf(px - g_touch_down_x) > 8.0f ||
+                fabsf(py - g_touch_down_y) > 8.0f) g_was_dragged = 1;
+            if (g_was_dragged) {
+                g_circle_x = clampf(px - g_drag_offset_x,
+                                     g_circle_r, width - g_circle_r);
+                g_circle_y = clampf(py - g_drag_offset_y,
+                                     g_circle_r, height - g_circle_r);
+            }
+        }
+        result = g_touch_target ? 1 : 0;
+    } else if (action == 1) { /* ACTION_UP */
+        if (g_touch_target == 1 && !g_was_dragged) {
+            g_gui_visible = !g_gui_visible;
+            result = g_gui_visible ? 3 : 1;
+        } else if (g_touch_target == 2 &&
+                   inside_rect(px, py, close_x, button_y, button_w, button_h)) {
+            g_gui_visible = 0;
+            result = 1;
+        } else if (g_touch_target == 3 &&
+                   inside_rect(px, py, copy_x, button_y, button_w, button_h)) {
+            result = 2;
+        } else if (g_touch_target == 4 &&
+                   inside_rect(px, py, scan_x, button_y, button_w, button_h)) {
+            result = 3;
+        } else result = g_touch_target ? 1 : 0;
+        g_touch_target = 0;
+    } else if (action == 3) { /* ACTION_CANCEL */
+        result = g_touch_target ? 1 : 0;
+        g_touch_target = 0;
+    } else result = g_touch_target ? 1 : 0;
+    pthread_mutex_unlock(&g_ui_mutex);
+    return result;
+}
 
 /* ------------------------------------------------------------------ */
 /* Шрифт 5x7 bitmap                                                   */
@@ -283,6 +369,13 @@ static int gui_gl_init(void) {
         bypass_log("[GUI] Program link failed: %s", log);
         return 0;
     }
+    glGenBuffers(1, &g_vbo);
+    if (!g_vbo) {
+        gui_debug_log("[GUI] glGenBuffers failed");
+        glDeleteProgram(g_prog);
+        g_prog = 0;
+        return 0;
+    }
     g_loc_proj = glGetUniformLocation(g_prog, "u_proj");
     g_loc_pos = glGetAttribLocation(g_prog, "a_position");
     g_loc_col = glGetAttribLocation(g_prog, "a_color");
@@ -301,6 +394,43 @@ static void gui_ortho(float *m, float l, float r, float b, float t) {
     m[15] = 1.0f;
 }
 
+/* Upload vertices to a VBO: GLES3 does not support CPU-side vertex arrays. */
+static void gui_draw_vertices(const float *verts, GLsizei count, GLenum primitive) {
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)count * 6 * sizeof(float),
+                 verts, GL_STREAM_DRAW);
+    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE,
+                          6 * sizeof(float), (const void *)0);
+    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE,
+                          6 * sizeof(float), (const void *)(2 * sizeof(float)));
+    glEnableVertexAttribArray(g_loc_pos);
+    glEnableVertexAttribArray(g_loc_col);
+    glDrawArrays(primitive, 0, count);
+}
+
+typedef struct {
+    GLint enabled, size, type, normalized, stride, buffer;
+    void *pointer;
+} gui_attrib_state_t;
+
+static void gui_save_attrib(GLint idx, gui_attrib_state_t *s) {
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_ENABLED, &s->enabled);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_SIZE, &s->size);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_TYPE, &s->type);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_NORMALIZED, &s->normalized);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_STRIDE, &s->stride);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &s->buffer);
+    glGetVertexAttribPointerv(idx, GL_VERTEX_ATTRIB_ARRAY_POINTER, &s->pointer);
+}
+
+static void gui_restore_attrib(GLint idx, const gui_attrib_state_t *s) {
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)s->buffer);
+    glVertexAttribPointer(idx, s->size, (GLenum)s->type,
+                          (GLboolean)s->normalized, s->stride, s->pointer);
+    if (s->enabled) glEnableVertexAttribArray(idx);
+    else glDisableVertexAttribArray(idx);
+}
+
 static void gui_draw_rect(float x, float y, float w, float h,
                           float r, float g, float b, float a) {
     float verts[24] = {
@@ -309,11 +439,7 @@ static void gui_draw_rect(float x, float y, float w, float h,
         x + w, y + h,  r, g, b, a,
         x,     y + h,  r, g, b, a,
     };
-    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-    glEnableVertexAttribArray(g_loc_pos);
-    glEnableVertexAttribArray(g_loc_col);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    gui_draw_vertices(verts, 4, GL_TRIANGLE_FAN);
 }
 
 static void gui_draw_circle(float cx, float cy, float r,
@@ -328,43 +454,46 @@ static void gui_draw_circle(float cx, float cy, float r,
         verts[n++] = cy + r * sinf(angle);
         verts[n++] = cr; verts[n++] = cg; verts[n++] = cb; verts[n++] = ca;
     }
-    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-    glEnableVertexAttribArray(g_loc_pos);
-    glEnableVertexAttribArray(g_loc_col);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, segments + 2);
+    gui_draw_vertices(verts, segments + 2, GL_TRIANGLE_FAN);
 }
 
 static void gui_draw_text(float x, float y, const char *text,
                           float r, float g, float b, float a) {
-    float cx = x, cy = y;
-    while (*text) {
-        unsigned char c = (unsigned char)*text;
-        if (c >= 32 && c < 127) {
-            const unsigned char *glyph = g_font[c - 32];
-            for (int row = 0; row < 7; row++) {
-                for (int col = 0; col < 5; col++) {
-                    if (glyph[row] & (1 << (4 - col))) {
-                        float vx = cx + col * 2.0f;
-                        float vy = cy + row * 2.0f;
-                        float verts[] = {
-                            vx,     vy,     r, g, b, a,
-                            vx + 2, vy,     r, g, b, a,
-                            vx + 2, vy + 2, r, g, b, a,
-                            vx,     vy + 2, r, g, b, a,
-                        };
-                        glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-                        glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-                        glEnableVertexAttribArray(g_loc_pos);
-                        glEnableVertexAttribArray(g_loc_col);
-                        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-                    }
+    /* Batch bitmap glyphs instead of one glBufferData/glDrawArrays per pixel.
+     * Each set bit is a rectangle made of two triangles (6 vertices).
+     */
+    enum { BATCH_QUADS = 256 };
+    float batch[BATCH_QUADS * 6 * 6];
+    int vertices = 0;
+    float cx = x;
+    int printed = 0;
+    for (; *text && printed < 160; ++text, ++printed, cx += 7.0f) {
+        const unsigned char code = (unsigned char)*text;
+        if (code < 32 || code >= 127) continue;
+        const unsigned char *glyph = g_font[code - 32];
+        for (int row = 0; row < 7; ++row) {
+            for (int col = 0; col < 5; ++col) {
+                if (!(glyph[row] & (1 << (4 - col)))) continue;
+                if (vertices == BATCH_QUADS * 6) {
+                    gui_draw_vertices(batch, vertices, GL_TRIANGLES);
+                    vertices = 0;
+                }
+                const float vx = cx + col * 2.0f;
+                const float vy = y + row * 2.0f;
+                const float pos[6][2] = {
+                    {vx, vy}, {vx + 2.0f, vy}, {vx + 2.0f, vy + 2.0f},
+                    {vx, vy}, {vx + 2.0f, vy + 2.0f}, {vx, vy + 2.0f}
+                };
+                for (int v = 0; v < 6; ++v) {
+                    float *p = &batch[vertices * 6];
+                    p[0] = pos[v][0]; p[1] = pos[v][1];
+                    p[2] = r; p[3] = g; p[4] = b; p[5] = a;
+                    ++vertices;
                 }
             }
         }
-        cx += 7.0f;
-        text++;
     }
+    if (vertices) gui_draw_vertices(batch, vertices, GL_TRIANGLES);
 }
 
 /* ------------------------------------------------------------------ */
@@ -399,22 +528,53 @@ void gui_draw_frame(int width, int height) {
     if (!g_gui_initialized) {
         if (!gui_gl_init()) return;
         g_gui_initialized = 1;
-        g_window_w = width;
-        g_window_h = height;
-        g_circle_x = 40.0f;
-        g_circle_y = (float)height - 40.0f;
         bypass_log("[GUI] Initialized, window=%dx%d", width, height);
     }
 
-    if (width != g_window_w || height != g_window_h) {
-        g_window_w = width;
-        g_window_h = height;
-        g_circle_x = 40.0f;
-        g_circle_y = (float)height - 40.0f;
+    pthread_mutex_lock(&g_ui_mutex);
+    if (!g_position_set) {
+        g_circle_x = g_circle_r + 18.0f;
+        g_circle_y = height - g_circle_r - 18.0f;
+        g_position_set = 1;
     }
+    g_window_w = width;
+    g_window_h = height;
+    g_circle_x = clampf(g_circle_x, g_circle_r, width - g_circle_r);
+    g_circle_y = clampf(g_circle_y, g_circle_r, height - g_circle_r);
+    const float circle_x = g_circle_x;
+    const float circle_y = g_circle_y;
+    const int gui_visible = g_gui_visible;
+    pthread_mutex_unlock(&g_ui_mutex);
 
+    GLint prev_program, prev_vbo, prev_fbo, prev_viewport[4];
+    GLint prev_blend_src_rgb, prev_blend_dst_rgb, prev_blend_src_a, prev_blend_dst_a;
+    GLboolean prev_depth = glIsEnabled(GL_DEPTH_TEST);
+    GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
+    GLboolean prev_blend = glIsEnabled(GL_BLEND);
+    GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean prev_stencil = glIsEnabled(GL_STENCIL_TEST);
+    GLboolean prev_color_mask[4];
+    gui_attrib_state_t prev_pos, prev_col;
+
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prev_program);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prev_vbo);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fbo);
+    glGetIntegerv(GL_VIEWPORT, prev_viewport);
+    glGetIntegerv(GL_BLEND_SRC_RGB, &prev_blend_src_rgb);
+    glGetIntegerv(GL_BLEND_DST_RGB, &prev_blend_dst_rgb);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &prev_blend_src_a);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &prev_blend_dst_a);
+    glGetBooleanv(GL_COLOR_WRITEMASK, prev_color_mask);
+    gui_save_attrib(g_loc_pos, &prev_pos);
+    gui_save_attrib(g_loc_col, &prev_col);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, width, height);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -425,16 +585,12 @@ void gui_draw_frame(int width, int height) {
     glUniformMatrix4fv(g_loc_proj, 1, GL_FALSE, proj);
 
     /* Белый кружок в углу */
-    gui_draw_circle(g_circle_x, g_circle_y, g_circle_r,
+    gui_draw_circle(circle_x, circle_y, g_circle_r,
                     1.0f, 1.0f, 1.0f, 0.95f);
     /* Восклицательный знак внутри кружка */
-    gui_draw_text(g_circle_x - 6.0f, g_circle_y - 7.0f, "!", 0.0f, 0.0f, 0.0f, 1.0f);
+    gui_draw_text(circle_x - 6.0f, circle_y - 7.0f, "!", 0.0f, 0.0f, 0.0f, 1.0f);
 
-    if (!g_gui_visible) {
-        glDisable(GL_BLEND);
-        glUseProgram(0);
-        return;
-    }
+    if (!gui_visible) goto restore_state;
 
     /* Фон панели */
     float panel_w = (float)width * 0.90f;
@@ -445,7 +601,8 @@ void gui_draw_frame(int width, int height) {
     gui_draw_rect(panel_x, panel_y + panel_h - 34.0f, panel_w, 34.0f, 0.15f, 0.15f, 0.18f, 1.0f);
 
     /* Заголовок */
-    gui_draw_text(panel_x + 12.0f, panel_y + panel_h - 26.0f, "Bypass Logs — libnative.so", 1.0f, 1.0f, 1.0f, 1.0f);
+    gui_draw_text(panel_x + 12.0f, panel_y + panel_h - 26.0f,
+                  "Module Diagnostics - libnative.so", 1.0f, 1.0f, 1.0f, 1.0f);
 
     /* Кнопка Close */
     float btn_w = 70.0f, btn_h = 26.0f;
@@ -457,7 +614,12 @@ void gui_draw_frame(int width, int height) {
     /* Кнопка Copy */
     float copy_x = btn_x - btn_w - 10.0f;
     gui_draw_rect(copy_x, btn_y, btn_w, btn_h, 0.2f, 0.45f, 0.7f, 1.0f);
-    gui_draw_text(copy_x + 12.0f, btn_y + 7.0f, "Copy logs", 1.0f, 1.0f, 1.0f, 1.0f);
+    gui_draw_text(copy_x + 18.0f, btn_y + 7.0f, "Copy", 1.0f, 1.0f, 1.0f, 1.0f);
+
+    /* Scan button reruns the read-only module audit. */
+    float scan_x = copy_x - btn_w - 10.0f;
+    gui_draw_rect(scan_x, btn_y, btn_w, btn_h, 0.15f, 0.60f, 0.40f, 1.0f);
+    gui_draw_text(scan_x + 18.0f, btn_y + 7.0f, "Scan", 1.0f, 1.0f, 1.0f, 1.0f);
 
     /* Список логов */
     float log_x = panel_x + 12.0f;
@@ -495,8 +657,23 @@ void gui_draw_frame(int width, int height) {
         draw_y -= line_h;
     }
 
-    glDisable(GL_BLEND);
-    glUseProgram(0);
+restore_state:
+    gui_restore_attrib(g_loc_pos, &prev_pos);
+    gui_restore_attrib(g_loc_col, &prev_col);
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prev_vbo);
+    glUseProgram((GLuint)prev_program);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_fbo);
+    glViewport(prev_viewport[0], prev_viewport[1],
+               prev_viewport[2], prev_viewport[3]);
+    glBlendFuncSeparate(prev_blend_src_rgb, prev_blend_dst_rgb,
+                        prev_blend_src_a, prev_blend_dst_a);
+    glColorMask(prev_color_mask[0], prev_color_mask[1],
+                prev_color_mask[2], prev_color_mask[3]);
+    if (prev_depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (prev_cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+    if (prev_blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+    if (prev_scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (prev_stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
 }
 
 /* ------------------------------------------------------------------ */
@@ -504,7 +681,7 @@ void gui_draw_frame(int width, int height) {
 
 void gui_init(void) {
     g_gui_initialized = 0;
-    g_gui_visible = 1;
+    g_gui_visible = 0;
     gui_debug_log("[GUI] gui_init called");
     bypass_log("[GUI] gui_init called");
 
@@ -513,6 +690,10 @@ void gui_init(void) {
 }
 
 void gui_shutdown(void) {
+    if (g_vbo) {
+        glDeleteBuffers(1, &g_vbo);
+        g_vbo = 0;
+    }
     if (g_prog) {
         glDeleteProgram(g_prog);
         g_prog = 0;
@@ -521,10 +702,16 @@ void gui_shutdown(void) {
 }
 
 void gui_toggle(void) {
+    pthread_mutex_lock(&g_ui_mutex);
     g_gui_visible = !g_gui_visible;
-    bypass_log("[GUI] toggle visible=%d", g_gui_visible);
+    int visible = g_gui_visible;
+    pthread_mutex_unlock(&g_ui_mutex);
+    bypass_log("[GUI] toggle visible=%d", visible);
 }
 
 int gui_is_visible(void) {
-    return g_gui_visible;
+    pthread_mutex_lock(&g_ui_mutex);
+    int visible = g_gui_visible;
+    pthread_mutex_unlock(&g_ui_mutex);
+    return visible;
 }

@@ -7,11 +7,22 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
+#include "gui.h"
 #include <sys/syscall.h>
 #include <unistd.h>
 
-/* Read-only diagnostics. Use raw syscalls to avoid process-local wrappers. */
-#define MOD_LOG(...) __android_log_print(ANDROID_LOG_INFO, "libnative", __VA_ARGS__)
+/* Read-only diagnostics, visible in the in-game GUI and Logcat. */
+static void module_diag_log(const char *format, ...) {
+    char message[512];
+    va_list ap;
+    va_start(ap, format);
+    vsnprintf(message, sizeof(message), format, ap);
+    va_end(ap);
+    __android_log_print(ANDROID_LOG_INFO, "libnative", "%s", message);
+    gui_add_log("%s", message);
+}
+#define MOD_LOG(...) module_diag_log(__VA_ARGS__)
 
 struct module_dirent {
     uint64_t ino;
@@ -116,6 +127,7 @@ Java_com_blackhub_bronline_bypass_BypassLoader_scanModuleDirectories(
                       "(Ljava/lang/String;)Ljava/io/File;", external, sizeof(external));
     context_directory(env, context, "getFilesDir", "()Ljava/io/File;",
                       internal, sizeof(internal));
+    MOD_LOG("[MODULE DIAG] Start read-only audit of !NEIZZIR/Modules + Custom/modules");
     MOD_LOG("[MODULE DIAG] ext=%s, internal=%s", external, internal);
 
     int counts[6];

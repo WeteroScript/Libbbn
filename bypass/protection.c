@@ -154,3 +154,4 @@ int kolson_bypass_install(void) {
     return 0;
 }
 
+/* Build via GitHub Actions: weapon loader initialization preserved. */

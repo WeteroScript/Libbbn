@@ -33,7 +33,6 @@ static int (*real_client_check)(void);
 static int (*real_neizzir_login)(void);
 static int (*real_neizzir_ping)(void);
 static int (*real_launcher_check)(void);
-static int (*real_weapon_profiles)(long *);
 
 /* ------------------------------------------------------------------ */
 /* Detours                                                            */
@@ -73,14 +72,6 @@ static int detour_launcher_check(void) {
     return 1; /* protected: no foreign libraries detected */
 }
 
-/* Weapon profile application: FUN_003c8bd8 applies endpoint weapon profiles.
- * Return 1 (all clear) so profile application is neutralized. */
-static int detour_weapon_profiles(long *arg) {
-    (void)arg;
-    bypass_log("[weapon_profiles] DETOURED — returning all-clear");
-    return 1;
-}
-
 /* ------------------------------------------------------------------ */
 /* Installer                                                          */
 
@@ -117,7 +108,6 @@ static int configured_hook_count(void) {
         KOLSON_VA_NEIZZIR_LOGIN,
         KOLSON_VA_NEIZZIR_PING,
         KOLSON_VA_LAUNCHER_CHECK,
-        KOLSON_VA_WEAPON_PROFILES,
     };
     int configured = 0;
     for (size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i)
@@ -141,10 +131,9 @@ static void *delayed_hook_thread(void *arg) {
             int r4 = install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
             int r5 = install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
             int r6 = install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
-            int r7 = install_hook(base, KOLSON_VA_WEAPON_PROFILES,    (void *)detour_weapon_profiles,  (void **)&real_weapon_profiles);
-            rc = r1 | r2 | r3 | r4 | r5 | r6 | r7;
-            fprintf(stderr, "[bypass] delayed install jni=%d prot=%d client=%d login=%d ping=%d launcher=%d profiles=%d rc=%d base=%p\n",
-                    r1, r2, r3, r4, r5, r6, r7, rc, base);
+            rc = r1 | r2 | r3 | r4 | r5 | r6;
+            fprintf(stderr, "[bypass] delayed install jni=%d prot=%d client=%d login=%d ping=%d launcher=%d rc=%d base=%p\n",
+                    r1, r2, r3, r4, r5, r6, rc, base);
             hooks_installed = 1;
             break;
         }
@@ -159,7 +148,7 @@ int kolson_bypass_install(void) {
     const int configured = configured_hook_count();
     if (!reported_configuration) {
         __android_log_print(ANDROID_LOG_INFO, "libnative",
-                            "Native hook configuration: %d/7 offsets set", configured);
+                            "Native hook configuration: %d/6 offsets set", configured);
         reported_configuration = 1;
     }
     if (configured == 0) {
@@ -178,11 +167,10 @@ int kolson_bypass_install(void) {
         int r4 = install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
         int r5 = install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
         int r6 = install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
-        int r7 = install_hook(base, KOLSON_VA_WEAPON_PROFILES,    (void *)detour_weapon_profiles,  (void **)&real_weapon_profiles);
-        rc = r1 | r2 | r3 | r4 | r5 | r6 | r7;
+        rc = r1 | r2 | r3 | r4 | r5 | r6;
         hooks_installed = 1;
-        fprintf(stderr, "[bypass] installed jni=%d prot=%d client=%d login=%d ping=%d launcher=%d profiles=%d rc=%d base=%p\n",
-                r1, r2, r3, r4, r5, r6, r7, rc, base);
+        fprintf(stderr, "[bypass] installed jni=%d prot=%d client=%d login=%d ping=%d launcher=%d rc=%d base=%p\n",
+                r1, r2, r3, r4, r5, r6, rc, base);
         return rc;
     }
 
@@ -194,3 +182,4 @@ int kolson_bypass_install(void) {
     fprintf(stderr, "[bypass] libkolson.so not found yet, delayed hook thread started\n");
     return 0;
 }
+

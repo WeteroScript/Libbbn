@@ -45,8 +45,9 @@
  * error ("Не удалось применить стандартные настройки оружия") never triggers. */
 #define KOLSON_VA_WEAPON_ADMISSION    0x002C8378ULL
 
-/* Weapon profile application: FUN_003c8bd8 (VA 0x002C8BD8) applies endpoint weapon
- * profiles. Detour returns 1 (all clear) so profile application is neutralized. */
+/* Weapon profile application: FUN_003c8bd8 (VA 0x002C8BD8).
+ * Deliberately not hooked: replacing the application routine with an
+ * all-clear return causes the client error about standard weapon settings. */
 #define KOLSON_VA_WEAPON_PROFILES     0x002C8BD8ULL
 
 /* Глобальные переменные защиты (init flag и state pointer) — подтверждено из .bss/.data */

@@ -14,7 +14,7 @@
 .method private static native nativeTouch(IFFII)I
 .end method
 
-.method private static native nativeExportLogs()Ljava/lang/String;
+.method public static native nativeExportLogs()Ljava/lang/String;
 .end method
 
 .method public onTouchEvent(Landroid/view/MotionEvent;)Z

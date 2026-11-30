@@ -395,7 +395,7 @@ static void gui_ortho(float *m, float l, float r, float b, float t) {
 }
 
 /* Upload vertices to a VBO: GLES3 does not support CPU-side vertex arrays. */
-static void gui_draw_vertices(const float *verts, GLsizei count) {
+static void gui_draw_vertices(const float *verts, GLsizei count, GLenum primitive) {
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)count * 6 * sizeof(float),
                  verts, GL_STREAM_DRAW);
@@ -405,7 +405,7 @@ static void gui_draw_vertices(const float *verts, GLsizei count) {
                           6 * sizeof(float), (const void *)(2 * sizeof(float)));
     glEnableVertexAttribArray(g_loc_pos);
     glEnableVertexAttribArray(g_loc_col);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, count);
+    glDrawArrays(primitive, 0, count);
 }
 
 typedef struct {
@@ -439,7 +439,7 @@ static void gui_draw_rect(float x, float y, float w, float h,
         x + w, y + h,  r, g, b, a,
         x,     y + h,  r, g, b, a,
     };
-    gui_draw_vertices(verts, 4);
+    gui_draw_vertices(verts, 4, GL_TRIANGLE_FAN);
 }
 
 static void gui_draw_circle(float cx, float cy, float r,
@@ -454,35 +454,46 @@ static void gui_draw_circle(float cx, float cy, float r,
         verts[n++] = cy + r * sinf(angle);
         verts[n++] = cr; verts[n++] = cg; verts[n++] = cb; verts[n++] = ca;
     }
-    gui_draw_vertices(verts, segments + 2);
+    gui_draw_vertices(verts, segments + 2, GL_TRIANGLE_FAN);
 }
 
 static void gui_draw_text(float x, float y, const char *text,
                           float r, float g, float b, float a) {
-    float cx = x, cy = y;
-    while (*text) {
-        unsigned char c = (unsigned char)*text;
-        if (c >= 32 && c < 127) {
-            const unsigned char *glyph = g_font[c - 32];
-            for (int row = 0; row < 7; row++) {
-                for (int col = 0; col < 5; col++) {
-                    if (glyph[row] & (1 << (4 - col))) {
-                        float vx = cx + col * 2.0f;
-                        float vy = cy + row * 2.0f;
-                        float verts[] = {
-                            vx,     vy,     r, g, b, a,
-                            vx + 2, vy,     r, g, b, a,
-                            vx + 2, vy + 2, r, g, b, a,
-                            vx,     vy + 2, r, g, b, a,
-                        };
-                        gui_draw_vertices(verts, 4);
-                    }
+    /* Batch bitmap glyphs instead of one glBufferData/glDrawArrays per pixel.
+     * Each set bit is a rectangle made of two triangles (6 vertices).
+     */
+    enum { BATCH_QUADS = 256 };
+    float batch[BATCH_QUADS * 6 * 6];
+    int vertices = 0;
+    float cx = x;
+    int printed = 0;
+    for (; *text && printed < 160; ++text, ++printed, cx += 7.0f) {
+        const unsigned char code = (unsigned char)*text;
+        if (code < 32 || code >= 127) continue;
+        const unsigned char *glyph = g_font[code - 32];
+        for (int row = 0; row < 7; ++row) {
+            for (int col = 0; col < 5; ++col) {
+                if (!(glyph[row] & (1 << (4 - col)))) continue;
+                if (vertices == BATCH_QUADS * 6) {
+                    gui_draw_vertices(batch, vertices, GL_TRIANGLES);
+                    vertices = 0;
+                }
+                const float vx = cx + col * 2.0f;
+                const float vy = y + row * 2.0f;
+                const float pos[6][2] = {
+                    {vx, vy}, {vx + 2.0f, vy}, {vx + 2.0f, vy + 2.0f},
+                    {vx, vy}, {vx + 2.0f, vy + 2.0f}, {vx, vy + 2.0f}
+                };
+                for (int v = 0; v < 6; ++v) {
+                    float *p = &batch[vertices * 6];
+                    p[0] = pos[v][0]; p[1] = pos[v][1];
+                    p[2] = r; p[3] = g; p[4] = b; p[5] = a;
+                    ++vertices;
                 }
             }
         }
-        cx += 7.0f;
-        text++;
     }
+    if (vertices) gui_draw_vertices(batch, vertices, GL_TRIANGLES);
 }
 
 /* ------------------------------------------------------------------ */

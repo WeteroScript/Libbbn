@@ -21,7 +21,8 @@
  * install_hook() пропустил его. */
 #define KOLSON_VA_JNI_ONLOAD          0x0ULL
 
-/* Protection init called from JNI_OnLoad — подтверждено .dynsym (FUN_004b79d4) */
+/* Weapon/profile state-machine entry (FUN_003c87e0, VA 0x002C87E0).
+ * It calls FUN_003c8bd8 and must remain original; do not hook it. */
 #define KOLSON_VA_PROTECTION_INIT     0x002C87E0ULL
 
 /* Client integrity / tamper check — подтверждено .dynsym */

@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include "inline_hook_arm64.h"
 
 #include <stdio.h>

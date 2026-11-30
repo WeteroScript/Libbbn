@@ -134,12 +134,109 @@ static int g_gui_visible = 0;
 static int g_window_w = 0;
 static int g_window_h = 0;
 
-static float g_circle_x = 40.0f;
-static float g_circle_y = 40.0f;
-static float g_circle_r = 26.0f;
-static int g_circle_pressed = 0;
+static float g_circle_x = 64.0f;
+static float g_circle_y = 64.0f;
+static const float g_circle_r = 46.0f;
+static int g_position_set = 0;
+static int g_touch_target = 0;
+static float g_drag_offset_x = 0.0f;
+static float g_drag_offset_y = 0.0f;
+static float g_touch_down_x = 0.0f;
+static float g_touch_down_y = 0.0f;
+static int g_was_dragged = 0;
+static pthread_mutex_t g_ui_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static float g_log_scroll = 0.0f;
+
+/* Match the drawable dimensions, not device density, when hit-testing. */
+static float clampf(float value, float minimum, float maximum) {
+    return fmaxf(minimum, fminf(value, maximum));
+}
+
+static int inside_rect(float x, float y, float left, float bottom,
+                       float width, float height) {
+    return x >= left && x <= left + width &&
+           y >= bottom && y <= bottom + height;
+}
+
+/* Return 0=not handled, 1=consumed, 2=copy logs, 3=scan directories. */
+int gui_touch_event(int action, float x, float y, int view_w, int view_h) {
+    if (view_w <= 0 || view_h <= 0) return 0;
+    pthread_mutex_lock(&g_ui_mutex);
+    const int width = g_window_w;
+    const int height = g_window_h;
+    if (width <= 0 || height <= 0) {
+        pthread_mutex_unlock(&g_ui_mutex);
+        return 0;
+    }
+    const float px = x * width / view_w;
+    const float py = (view_h - y) * height / view_h;
+    const float panel_x = width * 0.05f;
+    const float panel_y = height * 0.08f;
+    const float panel_w = width * 0.90f;
+    const float panel_h = height * 0.80f;
+    const float button_w = 70.0f, button_h = 26.0f;
+    const float button_y = panel_y + panel_h - 30.0f;
+    const float close_x = panel_x + panel_w - button_w - 12.0f;
+    const float copy_x = close_x - button_w - 10.0f;
+    const float scan_x = copy_x - button_w - 10.0f;
+    int result = 0;
+
+    if (action == 0) { /* ACTION_DOWN */
+        const float dx = px - g_circle_x, dy = py - g_circle_y;
+        if (dx * dx + dy * dy <= g_circle_r * g_circle_r) {
+            g_touch_target = 1;
+            g_drag_offset_x = dx;
+            g_drag_offset_y = dy;
+            g_touch_down_x = px;
+            g_touch_down_y = py;
+            g_was_dragged = 0;
+        } else if (g_gui_visible &&
+                   inside_rect(px, py, panel_x, panel_y, panel_w, panel_h)) {
+            if (inside_rect(px, py, close_x, button_y, button_w, button_h))
+                g_touch_target = 2;
+            else if (inside_rect(px, py, copy_x, button_y, button_w, button_h))
+                g_touch_target = 3;
+            else if (inside_rect(px, py, scan_x, button_y, button_w, button_h))
+                g_touch_target = 4;
+            else g_touch_target = 5;
+        } else g_touch_target = 0;
+        result = g_touch_target ? 1 : 0;
+    } else if (action == 2) { /* ACTION_MOVE */
+        if (g_touch_target == 1) {
+            if (fabsf(px - g_touch_down_x) > 8.0f ||
+                fabsf(py - g_touch_down_y) > 8.0f) g_was_dragged = 1;
+            if (g_was_dragged) {
+                g_circle_x = clampf(px - g_drag_offset_x,
+                                     g_circle_r, width - g_circle_r);
+                g_circle_y = clampf(py - g_drag_offset_y,
+                                     g_circle_r, height - g_circle_r);
+            }
+        }
+        result = g_touch_target ? 1 : 0;
+    } else if (action == 1) { /* ACTION_UP */
+        if (g_touch_target == 1 && !g_was_dragged) {
+            g_gui_visible = !g_gui_visible;
+            result = g_gui_visible ? 3 : 1;
+        } else if (g_touch_target == 2 &&
+                   inside_rect(px, py, close_x, button_y, button_w, button_h)) {
+            g_gui_visible = 0;
+            result = 1;
+        } else if (g_touch_target == 3 &&
+                   inside_rect(px, py, copy_x, button_y, button_w, button_h)) {
+            result = 2;
+        } else if (g_touch_target == 4 &&
+                   inside_rect(px, py, scan_x, button_y, button_w, button_h)) {
+            result = 3;
+        } else result = g_touch_target ? 1 : 0;
+        g_touch_target = 0;
+    } else if (action == 3) { /* ACTION_CANCEL */
+        result = g_touch_target ? 1 : 0;
+        g_touch_target = 0;
+    } else result = g_touch_target ? 1 : 0;
+    pthread_mutex_unlock(&g_ui_mutex);
+    return result;
+}
 
 /* ------------------------------------------------------------------ */
 /* Шрифт 5x7 bitmap                                                   */
@@ -420,19 +517,23 @@ void gui_draw_frame(int width, int height) {
     if (!g_gui_initialized) {
         if (!gui_gl_init()) return;
         g_gui_initialized = 1;
-        g_window_w = width;
-        g_window_h = height;
-        g_circle_x = 40.0f;
-        g_circle_y = (float)height - 40.0f;
         bypass_log("[GUI] Initialized, window=%dx%d", width, height);
     }
 
-    if (width != g_window_w || height != g_window_h) {
-        g_window_w = width;
-        g_window_h = height;
-        g_circle_x = 40.0f;
-        g_circle_y = (float)height - 40.0f;
+    pthread_mutex_lock(&g_ui_mutex);
+    if (!g_position_set) {
+        g_circle_x = g_circle_r + 18.0f;
+        g_circle_y = height - g_circle_r - 18.0f;
+        g_position_set = 1;
     }
+    g_window_w = width;
+    g_window_h = height;
+    g_circle_x = clampf(g_circle_x, g_circle_r, width - g_circle_r);
+    g_circle_y = clampf(g_circle_y, g_circle_r, height - g_circle_r);
+    const float circle_x = g_circle_x;
+    const float circle_y = g_circle_y;
+    const int gui_visible = g_gui_visible;
+    pthread_mutex_unlock(&g_ui_mutex);
 
     GLint prev_program, prev_vbo, prev_fbo, prev_viewport[4];
     GLint prev_blend_src_rgb, prev_blend_dst_rgb, prev_blend_src_a, prev_blend_dst_a;
@@ -473,12 +574,12 @@ void gui_draw_frame(int width, int height) {
     glUniformMatrix4fv(g_loc_proj, 1, GL_FALSE, proj);
 
     /* Белый кружок в углу */
-    gui_draw_circle(g_circle_x, g_circle_y, g_circle_r,
+    gui_draw_circle(circle_x, circle_y, g_circle_r,
                     1.0f, 1.0f, 1.0f, 0.95f);
     /* Восклицательный знак внутри кружка */
-    gui_draw_text(g_circle_x - 6.0f, g_circle_y - 7.0f, "!", 0.0f, 0.0f, 0.0f, 1.0f);
+    gui_draw_text(circle_x - 6.0f, circle_y - 7.0f, "!", 0.0f, 0.0f, 0.0f, 1.0f);
 
-    if (!g_gui_visible) goto restore_state;
+    if (!gui_visible) goto restore_state;
 
     /* Фон панели */
     float panel_w = (float)width * 0.90f;
@@ -489,7 +590,8 @@ void gui_draw_frame(int width, int height) {
     gui_draw_rect(panel_x, panel_y + panel_h - 34.0f, panel_w, 34.0f, 0.15f, 0.15f, 0.18f, 1.0f);
 
     /* Заголовок */
-    gui_draw_text(panel_x + 12.0f, panel_y + panel_h - 26.0f, "Bypass Logs — libnative.so", 1.0f, 1.0f, 1.0f, 1.0f);
+    gui_draw_text(panel_x + 12.0f, panel_y + panel_h - 26.0f,
+                  "Module Diagnostics - libnative.so", 1.0f, 1.0f, 1.0f, 1.0f);
 
     /* Кнопка Close */
     float btn_w = 70.0f, btn_h = 26.0f;
@@ -501,7 +603,12 @@ void gui_draw_frame(int width, int height) {
     /* Кнопка Copy */
     float copy_x = btn_x - btn_w - 10.0f;
     gui_draw_rect(copy_x, btn_y, btn_w, btn_h, 0.2f, 0.45f, 0.7f, 1.0f);
-    gui_draw_text(copy_x + 12.0f, btn_y + 7.0f, "Copy logs", 1.0f, 1.0f, 1.0f, 1.0f);
+    gui_draw_text(copy_x + 18.0f, btn_y + 7.0f, "Copy", 1.0f, 1.0f, 1.0f, 1.0f);
+
+    /* Scan button reruns the read-only module audit. */
+    float scan_x = copy_x - btn_w - 10.0f;
+    gui_draw_rect(scan_x, btn_y, btn_w, btn_h, 0.15f, 0.60f, 0.40f, 1.0f);
+    gui_draw_text(scan_x + 18.0f, btn_y + 7.0f, "Scan", 1.0f, 1.0f, 1.0f, 1.0f);
 
     /* Список логов */
     float log_x = panel_x + 12.0f;
@@ -584,10 +691,16 @@ void gui_shutdown(void) {
 }
 
 void gui_toggle(void) {
+    pthread_mutex_lock(&g_ui_mutex);
     g_gui_visible = !g_gui_visible;
-    bypass_log("[GUI] toggle visible=%d", g_gui_visible);
+    int visible = g_gui_visible;
+    pthread_mutex_unlock(&g_ui_mutex);
+    bypass_log("[GUI] toggle visible=%d", visible);
 }
 
 int gui_is_visible(void) {
-    return g_gui_visible;
+    pthread_mutex_lock(&g_ui_mutex);
+    int visible = g_gui_visible;
+    pthread_mutex_unlock(&g_ui_mutex);
+    return visible;
 }

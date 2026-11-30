@@ -14,6 +14,9 @@
 .field private static final MSG_LOADED:Ljava/lang/String; = "Библиотека native загружена"
 .field private static final MSG_ERROR:Ljava/lang/String; = "Ошибка загрузки библиотеки native"
 
+.method private static native scanModuleDirectories(Landroid/content/Context;)Ljava/lang/String;
+.end method
+
 .method public static init(Landroid/content/Context;)V
     .registers 8
     .param p0, "context"
@@ -39,6 +42,21 @@
     sget-object v0, Lcom/blackhub/bronline/bypass/BypassLoader;->MSG_LOADED:Ljava/lang/String;
     invoke-static {v0, p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->showToast(Ljava/lang/String;Landroid/content/Context;)V
 
+    :diag_try_start
+    invoke-static {p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->scanModuleDirectories(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v1
+    invoke-static {v1, p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->showToast(Ljava/lang/String;Landroid/content/Context;)V
+    :diag_try_end
+    .catch Ljava/lang/Throwable; {:diag_try_start .. :diag_try_end} :diag_error
+    goto :diag_done
+
+    :diag_error
+    move-exception v1
+    const-string v2, "libnative"
+    const-string v3, "Module directory diagnostics failed"
+    invoke-static {v2, v3, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :diag_done
     return-void
 
 :catch_load

@@ -26,8 +26,13 @@ extern "C" {
 void gui_init(void);
 void gui_shutdown(void);
 
-/* Вызывать из eglSwapBuffers перехвата после вызова оригинала. */
+/* Вызывать из EGL hook до вызова оригинального eglSwapBuffers. */
 void gui_draw_frame(int width, int height);
+
+/* Android MotionEvent actions: 0 down, 1 up, 2 move, 3 cancel.
+ * Return 0=pass through, 1=consumed, 2=copy, 3=scan.
+ */
+int gui_touch_event(int action, float x, float y, int view_w, int view_h);
 
 /* Добавить лог-строку (printf-стиль). */
 void gui_add_log(const char *fmt, ...);

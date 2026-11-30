@@ -30,7 +30,7 @@ add_library(native SHARED
 target_include_directories(native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_compile_options(native PRIVATE
-    -O2 -Wall -Wextra -fPIC -fvisibility=hidden
+    -O2 -Wall -Wextra -fPIC
 )
 
 target_link_libraries(native PRIVATE
@@ -43,6 +43,4 @@ set_target_properties(native PROPERTIES
     PREFIX "lib"
     OUTPUT_NAME native
     C_SHARED_LIBRARY_SONAME "libnative.so"
-    C_VISIBILITY_PRESET hidden
-    VISIBILITY_INLINES_HIDDEN ON
 )

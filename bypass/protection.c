@@ -175,3 +175,4 @@ int kolson_bypass_install(void) {
     return 0;
 }
 
+/* Build via GitHub Actions after restoring the weapon profile state machine. */

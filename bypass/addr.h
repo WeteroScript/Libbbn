@@ -33,8 +33,11 @@
 /* neizzir dm heartbeat/ping — подтверждено functions.tsv (FUN_003ff5f4, part_024.c) */
 #define KOLSON_VA_NEIZZIR_PING        0x002FF5F4ULL
 
-/* Launcher protection check — подтверждено functions.tsv (FUN_006a4150, part_068.c) */
-#define KOLSON_VA_LAUNCHER_CHECK      0x005A4150ULL
+/* Launcher protection check — подтверждено релокациями и таблицей хуков в 0x002FC798.
+ * libkolson.so пишет callback-адреса в слоты libblackrussia-client.so:
+ *   0x002FF934 -> client + 0x1F51020
+ * runtime-адрес = libkolson_base + VA. */
+#define KOLSON_VA_LAUNCHER_CHECK      0x002FF934ULL
 
 /* Weapon-admission check: FUN_003c8378 (VA 0x002C8378) resolves WeaponAdmission::IsStock
  * by mangled name "ZN15WeaponAdmission7IsStockEPKcmE3$_0". Detour returns 0 so the

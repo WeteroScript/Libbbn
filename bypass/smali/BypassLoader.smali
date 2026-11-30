@@ -30,10 +30,10 @@
     invoke-static {v1, p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->showToast(Ljava/lang/String;Landroid/content/Context;)V
 
     .line 15
-    .try_start :try_load
+    :try_load_start
     invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
-    .try_end :try_load
-    .catch Ljava/lang/Throwable; {:try_load .. :try_load} :catch_load
+    :try_load_end
+    .catch Ljava/lang/Throwable; {:try_load_start .. :try_load_end} :catch_load
 
     const-string v2, "libnative"
     const-string v3, "System.loadLibrary(native) succeeded"

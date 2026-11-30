@@ -3,6 +3,11 @@
 
 #include "bypass.h"
 #include "protection.h"
+#include "gui.h"
+#include <string.h>
+#include <android/log.h>
+
+extern int bypass_log_export(char *dst, int max_size);
 
 static JavaVM *g_vm = NULL;
 
@@ -38,4 +43,23 @@ jint JNI_OnLoad(JavaVM *vm, void *reserved) {
 void JNI_OnUnload(JavaVM *vm, void *reserved) {
     (void)vm; (void)reserved;
     /* Hooks remain active for the lifetime of the process. */
+}
+
+/* Native touch events arrive from the transparent, hit-tested Android View. */
+JNIEXPORT jint JNICALL
+Java_com_blackhub_bronline_bypass_BypassTouchView_nativeTouch(
+    JNIEnv *env, jclass type, jint action, jfloat x, jfloat y,
+    jint view_width, jint view_height) {
+    (void)env;
+    (void)type;
+    return gui_touch_event(action, x, y, view_width, view_height);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_blackhub_bronline_bypass_BypassTouchView_nativeExportLogs(
+    JNIEnv *env, jclass type) {
+    (void)type;
+    char buffer[65536] = {0};
+    bypass_log_export(buffer, sizeof(buffer));
+    return (*env)->NewStringUTF(env, buffer);
 }

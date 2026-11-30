@@ -31,6 +31,10 @@
     .try_end :try_load
     .catch Ljava/lang/Throwable; {:try_load .. :try_load} :catch_load
 
+    const-string v2, "libnative"
+    const-string v3, "System.loadLibrary(native) succeeded"
+    invoke-static {v2, v3}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
     .line 20
     sget-object v0, Lcom/blackhub/bronline/bypass/BypassLoader;->MSG_LOADED:Ljava/lang/String;
     invoke-static {v0, p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->showToast(Ljava/lang/String;Landroid/content/Context;)V
@@ -40,39 +44,12 @@
 :catch_load
     move-exception v1
 
-    .line 25
+    const-string v2, "libnative"
+    const-string v3, "System.loadLibrary(native) failed"
+    invoke-static {v2, v3, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
     sget-object v0, Lcom/blackhub/bronline/bypass/BypassLoader;->MSG_ERROR:Ljava/lang/String;
     invoke-static {v0, p0}, Lcom/blackhub/bronline/bypass/BypassLoader;->showToast(Ljava/lang/String;Landroid/content/Context;)V
-
-    .line 30
-    const-string v2, "Download"
-    invoke-static {v2}, Landroid/os/Environment;->getExternalStoragePublicDirectory(Ljava/lang/String;)Ljava/io/File;
-    move-result-object v2
-
-    const-string v3, "bypass_error.txt"
-    new-instance v4, Ljava/io/File;
-    invoke-direct {v4, v2, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-
-    new-instance v5, Ljava/io/FileWriter;
-    invoke-direct {v5, v4}, Ljava/io/FileWriter;-><init>(Ljava/io/File;)V
-
-    const-string v6, "Bypass load failed\nLibrary: "
-    invoke-virtual {v5, v6}, Ljava/io/FileWriter;->write(Ljava/lang/String;)V
-
-    sget-object v6, Lcom/blackhub/bronline/bypass/BypassLoader;->LIB_NAME:Ljava/lang/String;
-    invoke-virtual {v5, v6}, Ljava/io/FileWriter;->write(Ljava/lang/String;)V
-
-    const-string v6, "\nError: "
-    invoke-virtual {v5, v6}, Ljava/io/FileWriter;->write(Ljava/lang/String;)V
-
-    invoke-virtual {v1}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
-    move-result-object v6
-    invoke-virtual {v5, v6}, Ljava/io/FileWriter;->write(Ljava/lang/String;)V
-
-    const-string v6, "\n"
-    invoke-virtual {v5, v6}, Ljava/io/FileWriter;->write(Ljava/lang/String;)V
-
-    invoke-virtual {v5}, Ljava/io/FileWriter;->close()V
 
     return-void
 .end method

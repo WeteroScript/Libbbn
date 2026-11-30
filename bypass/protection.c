@@ -30,7 +30,6 @@ void *kolson_bypass_base;
 /* Trampolines to the real functions (filled by kh_hook). */
 static int (*real_neizzir_login)(void);
 static int (*real_neizzir_ping)(void);
-static int (*real_launcher_check)(void);
 
 /* ------------------------------------------------------------------ */
 /* Detours                                                            */
@@ -43,13 +42,6 @@ static int detour_neizzir_login(void) {
 /* neizzir dm heartbeat/ping: always report OK. */
 static int detour_neizzir_ping(void) {
     return 1; /* protected: ping OK */
-}
-
-/* Launcher protection check: the function inside libkolson.so that scans
- * /proc/self/maps for foreign libraries (e.g. our bypass .so) and shows
- * "Удалите сторонние библиотеки". Return "clean" so the launcher passes. */
-static int detour_launcher_check(void) {
-    return 1; /* protected: no foreign libraries detected */
 }
 
 /* ------------------------------------------------------------------ */
@@ -84,7 +76,6 @@ static int configured_hook_count(void) {
     const uint64_t offsets[] = {
         KOLSON_VA_NEIZZIR_LOGIN,
         KOLSON_VA_NEIZZIR_PING,
-        KOLSON_VA_LAUNCHER_CHECK,
     };
     int configured = 0;
     for (size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i)
@@ -104,10 +95,9 @@ static void *delayed_hook_thread(void *arg) {
             int rc = 0;
             int r1 = install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
             int r2 = install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
-            int r3 = install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
-            rc = r1 | r2 | r3;
-            fprintf(stderr, "[bypass] delayed install login=%d ping=%d launcher=%d rc=%d base=%p\n",
-                    r1, r2, r3, rc, base);
+            rc = r1 | r2;
+            fprintf(stderr, "[bypass] delayed install login=%d ping=%d rc=%d base=%p\n",
+                    r1, r2, rc, base);
             hooks_installed = 1;
             break;
         }
@@ -122,7 +112,7 @@ int kolson_bypass_install(void) {
     const int configured = configured_hook_count();
     if (!reported_configuration) {
         __android_log_print(ANDROID_LOG_INFO, "libnative",
-                            "Native hook configuration: %d/3 offsets set", configured);
+                            "Native hook configuration: %d/2 offsets set", configured);
         reported_configuration = 1;
     }
     if (configured == 0) {
@@ -137,11 +127,10 @@ int kolson_bypass_install(void) {
         int rc = 0;
         int r1 = install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
         int r2 = install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
-        int r3 = install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
-        rc = r1 | r2 | r3;
+        rc = r1 | r2;
         hooks_installed = 1;
-        fprintf(stderr, "[bypass] installed login=%d ping=%d launcher=%d rc=%d base=%p\n",
-                r1, r2, r3, rc, base);
+        fprintf(stderr, "[bypass] installed login=%d ping=%d rc=%d base=%p\n",
+                r1, r2, rc, base);
         return rc;
     }
 
@@ -153,5 +142,3 @@ int kolson_bypass_install(void) {
     fprintf(stderr, "[bypass] libkolson.so not found yet, delayed hook thread started\n");
     return 0;
 }
-
-/* Build via GitHub Actions: weapon loader initialization preserved. */

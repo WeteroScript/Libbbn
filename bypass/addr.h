@@ -35,10 +35,8 @@
 /* neizzir dm heartbeat/ping — подтверждено functions.tsv (FUN_003ff5f4, part_024.c) */
 #define KOLSON_VA_NEIZZIR_PING        0x002FF5F4ULL
 
-/* Launcher protection check — подтверждено релокациями и таблицей хуков в 0x002FC798.
- * libkolson.so пишет callback-адреса в слоты libblackrussia-client.so:
- *   0x002FF934 -> client + 0x1F51020
- * runtime-адрес = libkolson_base + VA. */
+/* 0x002FF934 is a two-argument callback wrapper used by the login dispatch;
+ * it is not the module scanner and must not be hooked as int(void). */
 #define KOLSON_VA_LAUNCHER_CHECK      0x002FF934ULL
 
 /* Weapon-admission check: FUN_003c8378 (VA 0x002C8378) resolves WeaponAdmission::IsStock

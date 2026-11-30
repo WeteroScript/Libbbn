@@ -2,6 +2,7 @@
 #include <string.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <android/log.h>
 
 #include "addr.h"
 #include "arch_arm64.h"
@@ -95,6 +96,22 @@ static int install_hook(void *base, uint64_t va, void *detour, void **orig) {
     return kh_hook(target, detour, orig);
 }
 
+/* Report the actual state instead of treating absent addresses as success. */
+static int configured_hook_count(void) {
+    const uint64_t offsets[] = {
+        KOLSON_VA_JNI_ONLOAD,
+        KOLSON_VA_PROTECTION_INIT,
+        KOLSON_VA_CLIENT_CHECK,
+        KOLSON_VA_NEIZZIR_LOGIN,
+        KOLSON_VA_NEIZZIR_PING,
+        KOLSON_VA_LAUNCHER_CHECK,
+    };
+    int configured = 0;
+    for (size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i)
+        if (offsets[i] != 0) ++configured;
+    return configured;
+}
+
 static int hooks_installed = 0;
 
 static void *delayed_hook_thread(void *arg) {
@@ -121,6 +138,19 @@ static void *delayed_hook_thread(void *arg) {
 
 int kolson_bypass_install(void) {
     if (hooks_installed) return 0;
+
+    static int reported_configuration = 0;
+    const int configured = configured_hook_count();
+    if (!reported_configuration) {
+        __android_log_print(ANDROID_LOG_INFO, "libnative",
+                            "Native hook configuration: %d/6 offsets set", configured);
+        reported_configuration = 1;
+    }
+    if (configured == 0) {
+        __android_log_print(ANDROID_LOG_WARN, "libnative",
+                            "No target offsets configured; native protection hooks were NOT installed");
+        return -2;
+    }
 
     void *base = resolve_base("libkolson.so");
     if (base) {

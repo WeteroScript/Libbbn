@@ -8,6 +8,9 @@
 #include "arch_arm64.h"
 #include "protection.h"
 
+/* bypass_log is defined in interpose.c (non-static, external linkage). */
+void bypass_log(const char *fmt, ...);
+
 /* Resolved runtime base of libkolson.so, set by kolson_bypass_install. */
 void *kolson_bypass_base;
 
@@ -30,6 +33,8 @@ static int (*real_client_check)(void);
 static int (*real_neizzir_login)(void);
 static int (*real_neizzir_ping)(void);
 static int (*real_launcher_check)(void);
+static long (*real_weapon_admission)(long, long);
+static int (*real_weapon_profiles)(long *);
 
 /* ------------------------------------------------------------------ */
 /* Detours                                                            */
@@ -69,6 +74,23 @@ static int detour_launcher_check(void) {
     return 1; /* protected: no foreign libraries detected */
 }
 
+/* Weapon-admission resolver: FUN_003c8378 resolves WeaponAdmission::IsStock
+ * by mangled name. Return 0 (NULL) so the protection cannot resolve IsStock
+ * and the "standard weapon settings" error never triggers. */
+static long detour_weapon_admission(long a1, long a2) {
+    (void)a1; (void)a2;
+    bypass_log("[weapon_admission] DETOURED — returning NULL for WeaponAdmission::IsStock resolver");
+    return 0;
+}
+
+/* Weapon profile application: FUN_003c8bd8 applies endpoint weapon profiles.
+ * Return 1 (all clear) so profile application is neutralized. */
+static int detour_weapon_profiles(long *arg) {
+    (void)arg;
+    bypass_log("[weapon_profiles] DETOURED — returning all-clear");
+    return 1;
+}
+
 /* ------------------------------------------------------------------ */
 /* Installer                                                          */
 
@@ -105,6 +127,8 @@ static int configured_hook_count(void) {
         KOLSON_VA_NEIZZIR_LOGIN,
         KOLSON_VA_NEIZZIR_PING,
         KOLSON_VA_LAUNCHER_CHECK,
+        KOLSON_VA_WEAPON_ADMISSION,
+        KOLSON_VA_WEAPON_PROFILES,
     };
     int configured = 0;
     for (size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i)
@@ -128,6 +152,8 @@ static void *delayed_hook_thread(void *arg) {
             rc |= install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
             rc |= install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
             rc |= install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
+            rc |= install_hook(base, KOLSON_VA_WEAPON_ADMISSION,   (void *)detour_weapon_admission, (void **)&real_weapon_admission);
+            rc |= install_hook(base, KOLSON_VA_WEAPON_PROFILES,    (void *)detour_weapon_profiles,  (void **)&real_weapon_profiles);
             fprintf(stderr, "[bypass] delayed install on libkolson.so base=%p rc=%d\n", base, rc);
             hooks_installed = 1;
             break;
@@ -143,7 +169,7 @@ int kolson_bypass_install(void) {
     const int configured = configured_hook_count();
     if (!reported_configuration) {
         __android_log_print(ANDROID_LOG_INFO, "libnative",
-                            "Native hook configuration: %d/6 offsets set", configured);
+                            "Native hook configuration: %d/8 offsets set", configured);
         reported_configuration = 1;
     }
     if (configured == 0) {
@@ -162,6 +188,8 @@ int kolson_bypass_install(void) {
         rc |= install_hook(base, KOLSON_VA_NEIZZIR_LOGIN,      (void *)detour_neizzir_login,  (void **)&real_neizzir_login);
         rc |= install_hook(base, KOLSON_VA_NEIZZIR_PING,       (void *)detour_neizzir_ping,   (void **)&real_neizzir_ping);
         rc |= install_hook(base, KOLSON_VA_LAUNCHER_CHECK,     (void *)detour_launcher_check, (void **)&real_launcher_check);
+        rc |= install_hook(base, KOLSON_VA_WEAPON_ADMISSION,   (void *)detour_weapon_admission, (void **)&real_weapon_admission);
+        rc |= install_hook(base, KOLSON_VA_WEAPON_PROFILES,    (void *)detour_weapon_profiles,  (void **)&real_weapon_profiles);
         hooks_installed = 1;
         fprintf(stderr, "[bypass] installed on libkolson.so base=%p rc=%d\n", base, rc);
         return rc;

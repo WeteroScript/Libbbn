@@ -36,6 +36,16 @@
 /* Launcher protection check — подтверждено functions.tsv (FUN_006a4150, part_068.c) */
 #define KOLSON_VA_LAUNCHER_CHECK      0x005A4150ULL
 
+/* Weapon-admission check: FUN_003c8378 (VA 0x002C8378) resolves WeaponAdmission::IsStock
+ * by mangled name "ZN15WeaponAdmission7IsStockEPKcmE3$_0". Detour returns 0 so the
+ * protection cannot resolve the IsStock function and the "standard weapon settings"
+ * error ("Не удалось применить стандартные настройки оружия") never triggers. */
+#define KOLSON_VA_WEAPON_ADMISSION    0x002C8378ULL
+
+/* Weapon profile application: FUN_003c8bd8 (VA 0x002C8BD8) applies endpoint weapon
+ * profiles. Detour returns 1 (all clear) so profile application is neutralized. */
+#define KOLSON_VA_WEAPON_PROFILES     0x002C8BD8ULL
+
 /* Глобальные переменные защиты (init flag и state pointer) — подтверждено из .bss/.data */
 #define KOLSON_VA_GLOBAL_INIT_FLAG    0x00853CB0ULL
 #define KOLSON_VA_GLOBAL_STATE        0x00853CB8ULL

@@ -21,6 +21,7 @@ endif()
 add_library(native SHARED
     bypass.c
     jni_gui.c
+    module_diag.c
     protection.c
     arch_arm64.c
     interpose.c

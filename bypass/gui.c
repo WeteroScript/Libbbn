@@ -12,7 +12,8 @@
 #include <GLES2/gl2.h>
 
 #include "gui.h"
-#include "inline_hook_arm64.h"
+#include "arch_arm64.h"
+#include <android/log.h>
 
 /* Экспортированные функции из interpose.c */
 extern void bypass_log(const char *fmt, ...);
@@ -22,16 +23,10 @@ extern int bypass_log_export(char *dst, int max_size);
 /* Отладочное логирование в файл (пишем сразу, минуя кольцевой буфер) */
 
 static void gui_debug_log(const char *fmt, ...) {
-    FILE *f = fopen("/sdcard/Download/bypass_gui_debug.txt", "a");
-    if (!f) f = fopen("/storage/emulated/0/Download/bypass_gui_debug.txt", "a");
-    if (!f) return;
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(f, fmt, ap);
+    __android_log_vprint(ANDROID_LOG_INFO, "libnative", fmt, ap);
     va_end(ap);
-    fprintf(f, "\n");
-    fflush(f);
-    fclose(f);
 }
 
 /* ------------------------------------------------------------------ */
@@ -47,28 +42,22 @@ static void *g_libegl_handle = NULL;
 
 /* Наша функция-хук (такая же сигнатура, как eglSwapBuffers) */
 static EGLBoolean gui_eglSwapBuffers_hook(EGLDisplay dpy, EGLSurface surf) {
-    gui_debug_log("[GUI] eglSwapBuffers hook called dpy=%p surf=%p",
-                  (void *)dpy, (void *)surf);
-
-    EGLint w = 0, h = 0;
-    if (surf != EGL_NO_SURFACE) {
-        eglQuerySurface(dpy, surf, EGL_WIDTH, &w);
-        eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
+    static int first_frame = 1;
+    if (eglGetCurrentContext() != EGL_NO_CONTEXT &&
+        eglGetCurrentSurface(EGL_DRAW) == surf &&
+        dpy != EGL_NO_DISPLAY && surf != EGL_NO_SURFACE) {
+        EGLint w = 0, h = 0;
+        if (eglQuerySurface(dpy, surf, EGL_WIDTH, &w) == EGL_TRUE &&
+            eglQuerySurface(dpy, surf, EGL_HEIGHT, &h) == EGL_TRUE &&
+            w > 0 && h > 0) {
+            if (first_frame) {
+                gui_debug_log("[GUI] first EGL frame %dx%d, drawing before swap", w, h);
+                first_frame = 0;
+            }
+            gui_draw_frame(w, h);
+        }
     }
-
-    EGLBoolean result = EGL_FALSE;
-    if (g_eglSwapBuffers_orig) {
-        result = g_eglSwapBuffers_orig(dpy, surf);
-    }
-
-    gui_debug_log("[GUI] eglSwapBuffers hook result=%d w=%d h=%d",
-                  (int)result, w, h);
-
-    if (w > 0 && h > 0) {
-        gui_draw_frame(w, h);
-    }
-
-    return result;
+    return g_eglSwapBuffers_orig ? g_eglSwapBuffers_orig(dpy, surf) : EGL_FALSE;
 }
 
 /* Установить инлайн-хук на eglSwapBuffers в libEGL.so */
@@ -78,6 +67,7 @@ static void gui_install_inline_hook(void) {
     g_libegl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
     if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
     if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL.so", RTLD_NOW | RTLD_LOCAL);
 
     if (!g_libegl_handle) {
         gui_debug_log("[GUI] Cannot open libEGL.so");
@@ -97,7 +87,7 @@ static void gui_install_inline_hook(void) {
     gui_debug_log("[GUI] Found eglSwapBuffers at %p in libEGL.so", addr);
     bypass_log("[GUI] Found eglSwapBuffers at %p", addr);
 
-    if (inline_hook_arm64(addr, gui_eglSwapBuffers_hook, &g_inline_trampoline) == 0) {
+    if (kh_hook(addr, (void *)gui_eglSwapBuffers_hook, &g_inline_trampoline) == 0) {
         g_eglSwapBuffers_orig = (EGLSwapBuffersOrigProc)g_inline_trampoline;
         gui_debug_log("[GUI] Inline hook installed: trampoline=%p",
                       g_inline_trampoline);
@@ -131,6 +121,7 @@ static const char *g_fs_src =
     "}\n";
 
 static GLuint g_prog = 0;
+static GLuint g_vbo = 0;
 static GLint g_loc_proj = -1;
 static GLint g_loc_pos = -1;
 static GLint g_loc_col = -1;
@@ -139,7 +130,7 @@ static GLint g_loc_col = -1;
 /* Состояние GUI                                                      */
 
 static int g_gui_initialized = 0;
-static int g_gui_visible = 1;
+static int g_gui_visible = 0;
 static int g_window_w = 0;
 static int g_window_h = 0;
 
@@ -281,6 +272,13 @@ static int gui_gl_init(void) {
         bypass_log("[GUI] Program link failed: %s", log);
         return 0;
     }
+    glGenBuffers(1, &g_vbo);
+    if (!g_vbo) {
+        gui_debug_log("[GUI] glGenBuffers failed");
+        glDeleteProgram(g_prog);
+        g_prog = 0;
+        return 0;
+    }
     g_loc_proj = glGetUniformLocation(g_prog, "u_proj");
     g_loc_pos = glGetAttribLocation(g_prog, "a_position");
     g_loc_col = glGetAttribLocation(g_prog, "a_color");
@@ -299,6 +297,43 @@ static void gui_ortho(float *m, float l, float r, float b, float t) {
     m[15] = 1.0f;
 }
 
+/* Upload vertices to a VBO: GLES3 does not support CPU-side vertex arrays. */
+static void gui_draw_vertices(const float *verts, GLsizei count) {
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)count * 6 * sizeof(float),
+                 verts, GL_STREAM_DRAW);
+    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE,
+                          6 * sizeof(float), (const void *)0);
+    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE,
+                          6 * sizeof(float), (const void *)(2 * sizeof(float)));
+    glEnableVertexAttribArray(g_loc_pos);
+    glEnableVertexAttribArray(g_loc_col);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, count);
+}
+
+typedef struct {
+    GLint enabled, size, type, normalized, stride, buffer;
+    void *pointer;
+} gui_attrib_state_t;
+
+static void gui_save_attrib(GLint idx, gui_attrib_state_t *s) {
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_ENABLED, &s->enabled);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_SIZE, &s->size);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_TYPE, &s->type);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_NORMALIZED, &s->normalized);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_STRIDE, &s->stride);
+    glGetVertexAttribiv(idx, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &s->buffer);
+    glGetVertexAttribPointerv(idx, GL_VERTEX_ATTRIB_ARRAY_POINTER, &s->pointer);
+}
+
+static void gui_restore_attrib(GLint idx, const gui_attrib_state_t *s) {
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)s->buffer);
+    glVertexAttribPointer(idx, s->size, (GLenum)s->type,
+                          (GLboolean)s->normalized, s->stride, s->pointer);
+    if (s->enabled) glEnableVertexAttribArray(idx);
+    else glDisableVertexAttribArray(idx);
+}
+
 static void gui_draw_rect(float x, float y, float w, float h,
                           float r, float g, float b, float a) {
     float verts[24] = {
@@ -307,11 +342,7 @@ static void gui_draw_rect(float x, float y, float w, float h,
         x + w, y + h,  r, g, b, a,
         x,     y + h,  r, g, b, a,
     };
-    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-    glEnableVertexAttribArray(g_loc_pos);
-    glEnableVertexAttribArray(g_loc_col);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    gui_draw_vertices(verts, 4);
 }
 
 static void gui_draw_circle(float cx, float cy, float r,
@@ -326,11 +357,7 @@ static void gui_draw_circle(float cx, float cy, float r,
         verts[n++] = cy + r * sinf(angle);
         verts[n++] = cr; verts[n++] = cg; verts[n++] = cb; verts[n++] = ca;
     }
-    glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-    glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-    glEnableVertexAttribArray(g_loc_pos);
-    glEnableVertexAttribArray(g_loc_col);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, segments + 2);
+    gui_draw_vertices(verts, segments + 2);
 }
 
 static void gui_draw_text(float x, float y, const char *text,
@@ -351,11 +378,7 @@ static void gui_draw_text(float x, float y, const char *text,
                             vx + 2, vy + 2, r, g, b, a,
                             vx,     vy + 2, r, g, b, a,
                         };
-                        glVertexAttribPointer(g_loc_pos, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts);
-                        glVertexAttribPointer(g_loc_col, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), verts + 2);
-                        glEnableVertexAttribArray(g_loc_pos);
-                        glEnableVertexAttribArray(g_loc_col);
-                        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+                        gui_draw_vertices(verts, 4);
                     }
                 }
             }
@@ -411,8 +434,35 @@ void gui_draw_frame(int width, int height) {
         g_circle_y = (float)height - 40.0f;
     }
 
+    GLint prev_program, prev_vbo, prev_fbo, prev_viewport[4];
+    GLint prev_blend_src_rgb, prev_blend_dst_rgb, prev_blend_src_a, prev_blend_dst_a;
+    GLboolean prev_depth = glIsEnabled(GL_DEPTH_TEST);
+    GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
+    GLboolean prev_blend = glIsEnabled(GL_BLEND);
+    GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean prev_stencil = glIsEnabled(GL_STENCIL_TEST);
+    GLboolean prev_color_mask[4];
+    gui_attrib_state_t prev_pos, prev_col;
+
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prev_program);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prev_vbo);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fbo);
+    glGetIntegerv(GL_VIEWPORT, prev_viewport);
+    glGetIntegerv(GL_BLEND_SRC_RGB, &prev_blend_src_rgb);
+    glGetIntegerv(GL_BLEND_DST_RGB, &prev_blend_dst_rgb);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &prev_blend_src_a);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &prev_blend_dst_a);
+    glGetBooleanv(GL_COLOR_WRITEMASK, prev_color_mask);
+    gui_save_attrib(g_loc_pos, &prev_pos);
+    gui_save_attrib(g_loc_col, &prev_col);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, width, height);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -428,11 +478,7 @@ void gui_draw_frame(int width, int height) {
     /* Восклицательный знак внутри кружка */
     gui_draw_text(g_circle_x - 6.0f, g_circle_y - 7.0f, "!", 0.0f, 0.0f, 0.0f, 1.0f);
 
-    if (!g_gui_visible) {
-        glDisable(GL_BLEND);
-        glUseProgram(0);
-        return;
-    }
+    if (!g_gui_visible) goto restore_state;
 
     /* Фон панели */
     float panel_w = (float)width * 0.90f;
@@ -493,8 +539,23 @@ void gui_draw_frame(int width, int height) {
         draw_y -= line_h;
     }
 
-    glDisable(GL_BLEND);
-    glUseProgram(0);
+restore_state:
+    gui_restore_attrib(g_loc_pos, &prev_pos);
+    gui_restore_attrib(g_loc_col, &prev_col);
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prev_vbo);
+    glUseProgram((GLuint)prev_program);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_fbo);
+    glViewport(prev_viewport[0], prev_viewport[1],
+               prev_viewport[2], prev_viewport[3]);
+    glBlendFuncSeparate(prev_blend_src_rgb, prev_blend_dst_rgb,
+                        prev_blend_src_a, prev_blend_dst_a);
+    glColorMask(prev_color_mask[0], prev_color_mask[1],
+                prev_color_mask[2], prev_color_mask[3]);
+    if (prev_depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (prev_cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+    if (prev_blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+    if (prev_scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (prev_stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
 }
 
 /* ------------------------------------------------------------------ */
@@ -502,7 +563,7 @@ void gui_draw_frame(int width, int height) {
 
 void gui_init(void) {
     g_gui_initialized = 0;
-    g_gui_visible = 1;
+    g_gui_visible = 0;
     gui_debug_log("[GUI] gui_init called");
     bypass_log("[GUI] gui_init called");
 
@@ -511,6 +572,10 @@ void gui_init(void) {
 }
 
 void gui_shutdown(void) {
+    if (g_vbo) {
+        glDeleteBuffers(1, &g_vbo);
+        g_vbo = 0;
+    }
     if (g_prog) {
         glDeleteProgram(g_prog);
         g_prog = 0;

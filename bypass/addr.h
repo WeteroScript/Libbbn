@@ -30,12 +30,11 @@
 /* neizzir dm login — подтверждено .dynsym */
 #define KOLSON_VA_NEIZZIR_LOGIN       0x002FC798ULL
 
-/* neizzir dm heartbeat/ping — не подтверждён, оставляем 0 */
-#define KOLSON_VA_NEIZZIR_PING        0x0ULL
+/* neizzir dm heartbeat/ping — подтверждено functions.tsv (FUN_003ff5f4, part_024.c) */
+#define KOLSON_VA_NEIZZIR_PING        0x002FF5F4ULL
 
-/* Launcher protection check — не подтверждён, оставляем 0 */
-/* interpose.c обрабатывает launcher через /proc/self/maps и перехват директорий */
-#define KOLSON_VA_LAUNCHER_CHECK      0x0ULL
+/* Launcher protection check — подтверждено functions.tsv (FUN_006a4150, part_068.c) */
+#define KOLSON_VA_LAUNCHER_CHECK      0x005A4150ULL
 
 /* Глобальные переменные защиты (init flag и state pointer) — подтверждено из .bss/.data */
 #define KOLSON_VA_GLOBAL_INIT_FLAG    0x00853CB0ULL

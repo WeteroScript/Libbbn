@@ -21,23 +21,25 @@
  * install_hook() пропустил его. */
 #define KOLSON_VA_JNI_ONLOAD          0x0ULL
 
-/* Protection init called from JNI_OnLoad (heuristic names, verify in disasm) */
-#define KOLSON_VA_PROTECTION_INIT     0x0ULL   /* FUN_004b79d4  (verify) */
-#define KOLSON_VA_CLIENT_CHECK        0x0ULL   /* client integrity check  (verify) */
-#define KOLSON_VA_NEIZZIR_LOGIN       0x0ULL   /* neizzir dm login check  (verify) */
-#define KOLSON_VA_NEIZZIR_PING        0x0ULL   /* neizzir dm heartbeat     (verify) */
+/* Protection init called from JNI_OnLoad — подтверждено .dynsym (FUN_004b79d4) */
+#define KOLSON_VA_PROTECTION_INIT     0x002C87E0ULL
 
-/* Launcher protection: the check inside libkolson.so that scans /proc/self/maps
- * for foreign libraries (e.g. our bypass .so) and shows "Удалите сторонние
- * библиотеки". Find the function that does this scan in your disassembler —
- * look for xrefs to the string or to /proc/self/maps open/read code — and put
- * its VA here. */
-#define KOLSON_VA_LAUNCHER_CHECK      0x0ULL   /* verify in disasm */
+/* Client integrity / tamper check — подтверждено .dynsym */
+#define KOLSON_VA_CLIENT_CHECK        0x002C928CULL
 
-/* Globals used by protection (XOR-decoded state, init flags). Verify addresses
- * from the .bss/.data dump in elf.txt + your disassembly. */
-#define KOLSON_VA_GLOBAL_INIT_FLAG    0x0ULL   /* e.g. DAT_00960858 */
-#define KOLSON_VA_GLOBAL_STATE        0x0ULL   /* e.g. DAT_00961420 */
+/* neizzir dm login — подтверждено .dynsym */
+#define KOLSON_VA_NEIZZIR_LOGIN       0x002FC798ULL
+
+/* neizzir dm heartbeat/ping — не подтверждён, оставляем 0 */
+#define KOLSON_VA_NEIZZIR_PING        0x0ULL
+
+/* Launcher protection check — не подтверждён, оставляем 0 */
+/* interpose.c обрабатывает launcher через /proc/self/maps и перехват директорий */
+#define KOLSON_VA_LAUNCHER_CHECK      0x0ULL
+
+/* Глобальные переменные защиты (init flag и state pointer) — подтверждено из .bss/.data */
+#define KOLSON_VA_GLOBAL_INIT_FLAG    0x00853CB0ULL
+#define KOLSON_VA_GLOBAL_STATE        0x00853CB8ULL
 
 /* Paths / strings the protection reads. Set these to the exact strings your
  * disassembly references so interposition can match them. */

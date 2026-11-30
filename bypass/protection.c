@@ -142,3 +142,5 @@ int kolson_bypass_install(void) {
     fprintf(stderr, "[bypass] libkolson.so not found yet, delayed hook thread started\n");
     return 0;
 }
+
+/* CI build trigger: invalid launcher hook removed. */

@@ -12,7 +12,6 @@
 #include <GLES2/gl2.h>
 
 #include "gui.h"
-#include "inline_hook_arm64.h"
 
 /* Экспортированные функции из interpose.c */
 extern void bypass_log(const char *fmt, ...);
@@ -32,89 +31,6 @@ static void gui_debug_log(const char *fmt, ...) {
     fprintf(f, "\n");
     fflush(f);
     fclose(f);
-}
-
-/* ------------------------------------------------------------------ */
-/* Инлайн-хук eglSwapBuffers для arm64 (OneShot/Dobby стиль)            */
-/* Символьная интерпозиция не работает: игра кэширует адрес из          */
-/* libEGL.so напрямую, поэтому перезаписываем инструкции в памяти.      */
-
-typedef EGLBoolean (*EGLSwapBuffersOrigProc)(EGLDisplay, EGLSurface);
-
-static void *g_inline_trampoline = NULL;
-static EGLSwapBuffersOrigProc g_eglSwapBuffers_orig = NULL;
-static void *g_libegl_handle = NULL;
-
-/* Наша функция-хук (такая же сигнатура, как eglSwapBuffers) */
-static EGLBoolean gui_eglSwapBuffers_hook(EGLDisplay dpy, EGLSurface surf) {
-    gui_debug_log("[GUI] eglSwapBuffers hook called dpy=%p surf=%p",
-                  (void *)dpy, (void *)surf);
-
-    EGLint w = 0, h = 0;
-    if (surf != EGL_NO_SURFACE) {
-        eglQuerySurface(dpy, surf, EGL_WIDTH, &w);
-        eglQuerySurface(dpy, surf, EGL_HEIGHT, &h);
-    }
-
-    if (surf != EGL_NO_SURFACE && g_egl_dpy == EGL_NO_DISPLAY) {
-        g_egl_dpy = dpy;
-        g_egl_surf = surf;
-    }
-
-    EGLBoolean result = EGL_FALSE;
-    if (g_eglSwapBuffers_orig) {
-        result = g_eglSwapBuffers_orig(dpy, surf);
-    }
-
-    gui_debug_log("[GUI] eglSwapBuffers hook result=%d w=%d h=%d",
-                  (int)result, w, h);
-
-    if (w > 0 && h > 0) {
-        if (g_egl_dpy != EGL_NO_DISPLAY && g_egl_ctx != EGL_NO_CONTEXT) {
-            eglMakeCurrent(g_egl_dpy, g_egl_surf, g_egl_surf, g_egl_ctx);
-        }
-        gui_draw_frame(w, h);
-    }
-
-    return result;
-}
-
-/* Установить инлайн-хук на eglSwapBuffers в libEGL.so */
-static void gui_install_inline_hook(void) {
-    if (g_inline_trampoline) return; /* уже установлен */
-
-    g_libegl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
-    if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
-    if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
-
-    if (!g_libegl_handle) {
-        gui_debug_log("[GUI] Cannot open libEGL.so");
-        bypass_log("[GUI] Cannot open libEGL.so");
-        return;
-    }
-
-    void *addr = dlsym(g_libegl_handle, "eglSwapBuffers");
-    if (!addr) {
-        gui_debug_log("[GUI] dlsym eglSwapBuffers failed");
-        bypass_log("[GUI] dlsym eglSwapBuffers failed");
-        dlclose(g_libegl_handle);
-        g_libegl_handle = NULL;
-        return;
-    }
-
-    gui_debug_log("[GUI] Found eglSwapBuffers at %p in libEGL.so", addr);
-
-    if (inline_hook_arm64(addr, gui_eglSwapBuffers_hook, &g_inline_trampoline) == 0) {
-        g_eglSwapBuffers_orig = (EGLSwapBuffersOrigProc)g_inline_trampoline;
-        gui_debug_log("[GUI] Inline hook installed: trampoline=%p",
-                      g_inline_trampoline);
-        bypass_log("[GUI] Inline hook installed on eglSwapBuffers");
-    } else {
-        gui_debug_log("[GUI] Inline hook FAILED");
-        bypass_log("[GUI] Inline hook FAILED");
-        dlclose(g_libegl_handle);
-        g_libegl_handle = NULL;
-    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -249,7 +165,7 @@ static const unsigned char g_font[95][7] = {
     {0x00,0x66,0x66,0x66,0x66,0x66,0x3c}, /* u */
     {0x00,0x66,0x66,0x66,0x66,0x3c,0x18}, /* v */
     {0x00,0x66,0x66,0x66,0x6e,0x7c,0x38}, /* w */
-    {0x00,0x66,0x66,0x3c,0x18,0x3c,0x66}, /* x */
+    {0x66,0x66,0x3c,0x18,0x3c,0x66,0x66}, /* x */
     {0x00,0x66,0x66,0x66,0x3e,0x06,0x7c}, /* y */
     {0x00,0x7e,0x66,0x0c,0x18,0x30,0x7e}, /* z */
 };
@@ -513,8 +429,17 @@ void gui_init(void) {
     gui_debug_log("[GUI] gui_init called");
     bypass_log("[GUI] gui_init called");
 
-    /* Устанавливаем инлайн-хук на eglSwapBuffers в libEGL.so */
-    gui_install_inline_hook();
+    /* Пытаемся разрешить eglSwapBuffers из libEGL.so для отладки */
+    void *libegl = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!libegl) libegl = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!libegl) libegl = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
+    if (libegl) {
+        void *addr = dlsym(libegl, "eglSwapBuffers");
+        gui_debug_log("[GUI] libEGL.so found, eglSwapBuffers=%p", addr);
+        dlclose(libegl);
+    } else {
+        gui_debug_log("[GUI] Cannot open libEGL.so");
+    }
 }
 
 void gui_shutdown(void) {
@@ -542,33 +467,30 @@ static EGLSurface g_egl_surf = EGL_NO_SURFACE;
 static EGLContext g_egl_ctx = EGL_NO_CONTEXT;
 
 /* ------------------------------------------------------------------ */
-/* Символьная интерпозиция eglSwapBuffers (fallback, если инлайн-хук   */
-/* не сработал).                                                        */
+/* Хук eglSwapBuffers через символную интерпозицию                    */
+/* Оригинальная функция берётся из libEGL.so через dlopen+dlsym        */
 
 typedef EGLBoolean (*EGLSwapBuffersProc)(EGLDisplay, EGLSurface);
 typedef EGLBoolean (*EGLMakeCurrentProc)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 
 static EGLSwapBuffersProc  g_real_eglSwapBuffers = NULL;
 static EGLMakeCurrentProc  g_real_eglMakeCurrent = NULL;
+static void *g_libegl_handle = NULL;
+
+static void gui_resolve_libegl(void) {
+    if (g_libegl_handle) return;
+    g_libegl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
+}
 
 EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
-    /* Если инлайн-хук установлен, управление ушло в gui_eglSwapBuffers_hook.
-       Эта функция вызывается только если символная интерпозиция сработала. */
-    if (g_inline_trampoline) {
-        return EGL_FALSE;
-    }
+    gui_resolve_libegl();
 
-    if (!g_real_eglSwapBuffers) {
-        if (!g_libegl_handle) {
-            g_libegl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
-            if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
-            if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
-        }
-        if (g_libegl_handle) {
-            g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(g_libegl_handle, "eglSwapBuffers");
-            gui_debug_log("[GUI] eglSwapBuffers (symbolic) real=%p",
-                          (void *)g_real_eglSwapBuffers);
-        }
+    if (!g_real_eglSwapBuffers && g_libegl_handle) {
+        g_real_eglSwapBuffers = (EGLSwapBuffersProc)dlsym(g_libegl_handle, "eglSwapBuffers");
+        gui_debug_log("[GUI] eglSwapBuffers hook entered, real=%p",
+                      (void *)g_real_eglSwapBuffers);
     }
 
     EGLint w = 0, h = 0;
@@ -582,7 +504,7 @@ EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
         result = g_real_eglSwapBuffers(dpy, surf);
     }
 
-    gui_debug_log("[GUI] eglSwapBuffers (symbolic) result=%d w=%d h=%d",
+    gui_debug_log("[GUI] eglSwapBuffers result=%d w=%d h=%d",
                   (int)result, w, h);
 
     if (w > 0 && h > 0) {
@@ -593,11 +515,7 @@ EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surf) {
 }
 
 EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
-    if (!g_libegl_handle) {
-        g_libegl_handle = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
-        if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
-        if (!g_libegl_handle) g_libegl_handle = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
-    }
+    gui_resolve_libegl();
     if (!g_real_eglMakeCurrent && g_libegl_handle) {
         g_real_eglMakeCurrent = (EGLMakeCurrentProc)dlsym(g_libegl_handle, "eglMakeCurrent");
     }

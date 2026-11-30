@@ -25,7 +25,6 @@ add_library(native SHARED
     arch_arm64.c
     interpose.c
     gui.c
-    inline_hook_arm64.c
 )
 
 target_include_directories(native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

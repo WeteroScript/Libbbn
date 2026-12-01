@@ -20,7 +20,7 @@
  *   JNI_OnLoad (@KOLSON_6, .dynsym FUNC)        = 0x003A8684  ПОДТВЕРЖДЕН
  *   Строка "NEIZZIR.Login" в .rodata            = 0x000719A3  ПОДТВЕРЖДЕНА
  *   KOLSON_VA_NEIZZIR_PING  = 0x002FF5F4  (FUN_003ff5f4, part_024.c)  ПОДТВЕРЖДЕН
- *   KOLSON_VA_LAUNCHER_CHECK = 0x002FF934 (FUN_003ff934, part_024.c)  ПОДТВЕРЖДЕН
+ *   KOLSON_VA_LAUNCHER_CHECK = 0x0070EC90  (сканер /proc/self/maps, xref)  ПОДТВЕРЖДЕН
  *   protection init / client check / neizzir dm login / weapon profiles      = не подтверждены
  *
  * Имена функций — эвристика Ghidra из дампа; переименуйте под свой
@@ -52,8 +52,11 @@
 #define KOLSON_VA_NEIZZIR_PING        0x002FF5F4ULL
 
 /* Проверка лаунчера (инородные библиотеки в /proc/self/maps) — подтверждён:
- * FUN_003ff934 (part_024.c, functions.tsv). */
-#define KOLSON_VA_LAUNCHER_CHECK      0x002FF934ULL
+ * VA 0x0070EC90 — fopen -> fgets -> sscanf сканер карты памяти (xref на
+ * /proc/self/maps). 0x70EFC0 — только __android_log_print (не проверка).
+ * 0x71A9FC — переиспользуемый хелпер чтения карты, вызывается из основного
+ * сканера. Адрес снят из собственного дампа libkolson.so. */
+#define KOLSON_VA_LAUNCHER_CHECK      0x0070EC90ULL
 
 /* Применение профилей оружия (FUN_003c8bd8) — не подтверждено. Умышленно не
  * хукается: замена на всепроходный возврат вызывает ошибку клиента о стандартных

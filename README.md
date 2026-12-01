@@ -12,12 +12,12 @@ shared library (Android API 24, NDK r27) decompiled with Ghidra 12.1.4.
   - `index.json` / `INDEX.md` — machine and human catalog of every function
     record (regenerate with `scripts/index_decompilation.py`).
   - `REPORT.md` — import surface, obfuscation patterns, entry points, next steps.
-- `bypass/` — `libkolson-bypass.so`, a separate AArch64 Android library that
+- `bypass/` — `libnative.so`, a separate AArch64 Android library that
   disables the protection in `libkolson.so` (client check, neizzir dm login /
   heartbeat, fingerprinting, integrity files, phone-home sockets). Loaded via
   `JNI_OnLoad` it installs protection hooks without showing any GUI.
 - `bypass/smali/BypassLoader.smali` — standalone Smali class that loads
-  `libkolson-bypass.so` and shows a Toast with the result.
+  `libnative.so` and shows a Toast with the result.
 - `scripts/index_decompilation.py` — index generator.
 
 ## Library at a glance
@@ -41,15 +41,15 @@ natural starting point for the Java-facing surface.
 
 See `bypass/README.md`: fill `bypass/addr.h` with the real addresses from your
 disassembly of `libkolson.so`, build with the NDK (`arm64-v8a`, `android-24`),
-and load `libkolson-bypass.so` before `libkolson.so`.
+and load `libnative.so` before `libkolson.so`.
 
 ### Loading via Smali (standalone)
 
 1. Add `bypass/smali/BypassLoader.smali` to your decompiled APK at
    `smali/com/blackhub/bronline/bypass/BypassLoader.smali`.
-2. Place `libkolson-bypass.so` into `lib/arm64-v8a/` of the APK (so
-   `System.loadLibrary("kolson-bypass")` finds it), or push it to
-   `/data/local/tmp/libkolson-bypass.so` and use `Runtime.load` with the full
+2. Place `libnative.so` into `lib/arm64-v8a/` of the APK (so
+   `System.loadLibrary("native")` finds it), or push it to
+   `/data/local/tmp/libnative.so` and use `Runtime.load` with the full
    path instead.
 3. Call the loader from your entry point (e.g. `MainActivity.onCreate`):
 
@@ -59,7 +59,7 @@ and load `libkolson-bypass.so` before `libkolson.so`.
 
    `p0` is the `Activity`/`Application` context.
 
-The loader tries to load `libkolson-bypass.so`. On success it shows a Toast
+The loader tries to load `libnative.so`. On success it shows a Toast
 «Библиотека загружена». On failure (`UnsatisfiedLinkError`) it shows a Toast
 «Ошибка загрузки библиотеки».
 

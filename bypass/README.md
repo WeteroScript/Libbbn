@@ -1,4 +1,4 @@
-# libkolson-bypass.so
+# libnative.so
 
 Отдельная библиотека (AArch64 Android, NDK r27), которая полностью отключает
 защиту в `libkolson.so`: проверку клиента / целостность, вход и пульс на
@@ -16,7 +16,7 @@ neizzir dm, отпечаток устройства, чтение файлов �
 | JNI_OnLoad регистрация | Оставлена, но защитные подвызовы пропущены |
 | `__system_property_get` (отпечаток) | Возвращает эмуляторный профиль |
 | Файлы целостности (`fopen`/`open`/`access`/`stat`) | Защищённые пути отдают `ENOENT` |
-| `sendto`/`recvfrom` к neizzir dm | Полayload дампается, ответ пустой |
+| `sendto`/`recvfrom` к neizzir dm | `sendto` к хосту neizzir dm возвращает длину без отправки — только после заполнения реального порта (`htons(NEIZZIR_PORT)` в `interpose.c` сейчас `0`, обход не вооружён; порт снимается из трафика настоящего клиента); `recvfrom` пропускается без изменений |
 
 ## Что нужно заполнить (addr.h)
 
@@ -43,7 +43,7 @@ cmake -S . -B build \
   -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
   -DCMAKE_BUILD_TYPE=Release
-cmake --build build   # -> build/libkolson-bypass.so
+cmake --build build   # -> build/libnative.so
 ```
 
 ## Загрузка — два варианта
@@ -53,7 +53,7 @@ cmake --build build   # -> build/libkolson-bypass.so
 Из целевого приложения (Java/Kotlin):
 
 ```kotlin
-System.loadLibrary("kolson-bypass")
+System.loadLibrary("native")
 ```
 
 `JNI_OnLoad` в `jni_gui.c`:
@@ -64,7 +64,7 @@ System.loadLibrary("kolson-bypass")
    и показывает `AlertDialog`:
 
    ```
-   タイトル: libkolson-bypass
+  タイトル: libnative
    текст:    Библиотека загружена.
              Защита клиента, neizzir dm и проверка входа отключены.
    кнопка:   Ок
@@ -77,7 +77,7 @@ System.loadLibrary("kolson-bypass")
 ### 2. LD_PRELOAD / ранний dlLoad (без GUI, хуки только)
 
 ```sh
-LD_PRELOAD=/data/local/tmp/libkolson-bypass.so /path/to/target.app
+LD_PRELOAD=/data/local/tmp/libnative.so /path/to/target.app
 ```
 
 Конструктор библиотеки вызовет `kolson_bypass_install()` при отображении в

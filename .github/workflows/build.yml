@@ -1,4 +1,4 @@
-name: Build libkolson-bypass.so
+name: Build libnative.so
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -G Ninja
 
-      - name: Build libkolson-bypass.so
+      - name: Build libnative.so
         run: cmake --build bypass/build --config Release
 
       - name: Show build artifacts

@@ -673,7 +673,7 @@ int dl_iterate_phdr(int (*callback)(struct dl_phdr_info *, size_t, void *),
 /* syscall, bypassing opendir/readdir. We filter entries containing   */
 /* our library name from the raw dirent buffer.                       */
 
-typedef long (*getdents64_t)(int, struct linux_dirent64 *, unsigned int);
+typedef long (*getdents64_t)(int, void *, size_t);
 static getdents64_t real_getdents64;
 
 struct linux_dirent64 {
@@ -684,14 +684,16 @@ struct linux_dirent64 {
     char d_name[];
 };
 
-long getdents64(int fd, struct linux_dirent64 *dirp, unsigned int count) {
+/* Signatur совпадает с libc (__ssize_t getdents64(int, void*, size_t)),
+ * чтобы определение не конфликтовало с объявлением из <dirent.h>. */
+long getdents64(int fd, void *buffer, size_t count) {
     if (!real_getdents64)
         real_getdents64 = (getdents64_t)real_dlsym_next("getdents64");
-    long n = real_getdents64(fd, dirp, count);
-    if (n > 0 && dirp) {
-        struct linux_dirent64 *entry = dirp;
-        struct linux_dirent64 *out = dirp;
-        char *end = (char *)dirp + n;
+    long n = real_getdents64(fd, buffer, count);
+    if (n > 0 && buffer) {
+        struct linux_dirent64 *entry = (struct linux_dirent64 *)buffer;
+        struct linux_dirent64 *out = (struct linux_dirent64 *)buffer;
+        char *end = (char *)buffer + n;
         int hidden_any = 0;
         while ((char *)entry < end) {
             size_t reclen = entry->d_reclen;
@@ -707,7 +709,7 @@ long getdents64(int fd, struct linux_dirent64 *dirp, unsigned int count) {
         if (hidden_any) {
             bypass_log("[getdents64] FILTERED dir fd=%d hid=%d n=%ld", fd, hidden_any, n);
         }
-        n = (long)((char *)out - (char *)dirp);
+        n = (long)((char *)out - (char *)buffer);
     }
     return n;
 }

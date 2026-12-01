@@ -40,6 +40,21 @@ static void *g_inline_trampoline = NULL;
 static EGLSwapBuffersOrigProc g_eglSwapBuffers_orig = NULL;
 static void *g_libegl_handle = NULL;
 
+/* Резервный путь к оригинальной eglSwapBuffers: если инлайн-хук не встал
+ * (например, mprotect на страницу кода libEGL.so заблокирован SELinux),
+ * вызываем реальную функцию через dlsym(RTLD_NEXT) — иначе каждый eglSwapBuffers
+ * вернёт EGL_FALSE и экран станет чёрным. */
+static EGLSwapBuffersOrigProc gui_eglSwapBuffers_real(void) {
+    if (g_eglSwapBuffers_orig) return g_eglSwapBuffers_orig;
+    void *h = dlopen("libEGL.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!h) h = dlopen("libEGL_vulkan.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!h) h = dlopen("libEGL_emulation.so", RTLD_NOLOAD | RTLD_NOW);
+    if (!h) return NULL;
+    EGLSwapBuffersOrigProc orig = (EGLSwapBuffersOrigProc)dlsym(h, "eglSwapBuffers");
+    if (orig) g_eglSwapBuffers_orig = orig;
+    return orig;
+}
+
 /* Наша функция-хук (такая же сигнатура, как eglSwapBuffers) */
 static EGLBoolean gui_eglSwapBuffers_hook(EGLDisplay dpy, EGLSurface surf) {
     static int first_frame = 1;
@@ -57,7 +72,8 @@ static EGLBoolean gui_eglSwapBuffers_hook(EGLDisplay dpy, EGLSurface surf) {
             gui_draw_frame(w, h);
         }
     }
-    return g_eglSwapBuffers_orig ? g_eglSwapBuffers_orig(dpy, surf) : EGL_FALSE;
+    EGLSwapBuffersOrigProc orig = gui_eglSwapBuffers_real();
+    return orig ? orig(dpy, surf) : EGL_FALSE;
 }
 
 /* Установить инлайн-хук на eglSwapBuffers в libEGL.so */
@@ -93,10 +109,19 @@ static void gui_install_inline_hook(void) {
                       g_inline_trampoline);
         bypass_log("[GUI] Inline hook installed on eglSwapBuffers");
     } else {
-        gui_debug_log("[GUI] Inline hook FAILED");
-        bypass_log("[GUI] Inline hook FAILED");
-        dlclose(g_libegl_handle);
-        g_libegl_handle = NULL;
+        /* kh_hook мог перезаписать байты цели, но вернуть -1 (например,
+         * не восстановил права страницы). Тогда g_inline_trampoline уже
+         * указывает на трамплин — используем его как orig. Если и трамплина
+         * нет, gui_eglSwapBuffers_real() дойдёт до реальной eglSwapBuffers
+         * через dlsym(RTLD_NEXT), и рендеринг не прервётся. */
+        if (g_inline_trampoline) {
+            g_eglSwapBuffers_orig = (EGLSwapBuffersOrigProc)g_inline_trampoline;
+            bypass_log("[GUI] Inline hook active, orig from trampoline=%p",
+                       g_inline_trampoline);
+        } else {
+            gui_debug_log("[GUI] Inline hook FAILED, will use dlsym fallback");
+            bypass_log("[GUI] Inline hook FAILED, will use dlsym fallback");
+        }
     }
 }
 

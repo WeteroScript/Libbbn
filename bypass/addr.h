@@ -20,7 +20,7 @@
  *   JNI_OnLoad (@KOLSON_6, .dynsym FUNC)        = 0x003A8684  ПОДТВЕРЖДЕН
  *   Строка "NEIZZIR.Login" в .rodata            = 0x000719A3  ПОДТВЕРЖДЕНА
  *   KOLSON_VA_NEIZZIR_PING  = 0x002FF5F4  (FUN_003ff5f4, part_024.c)  ПОДТВЕРЖДЕН
- *   KOLSON_VA_LAUNCHER_CHECK = 0x0070EC90  (сканер /proc/self/maps, xref)  ПОДТВЕРЖДЕН
+ *   KOLSON_VA_LAUNCHER_CHECK = 0x0  (НЕ подтверждён — не найдена функция сканера)
  *   protection init / client check / neizzir dm login / weapon profiles      = не подтверждены
  *
  * Имена функций — эвристика Ghidra из дампа; переименуйте под свой
@@ -51,12 +51,14 @@
 /* Пульс neizzir dm — подтверждён: FUN_003ff5f4 (part_024.c, functions.tsv). */
 #define KOLSON_VA_NEIZZIR_PING        0x002FF5F4ULL
 
-/* Проверка лаунчера (инородные библиотеки в /proc/self/maps) — подтверждён:
- * VA 0x0070EC90 — fopen -> fgets -> sscanf сканер карты памяти (xref на
- * /proc/self/maps). 0x70EFC0 — только __android_log_print (не проверка).
- * 0x71A9FC — переиспользуемый хелпер чтения карты, вызывается из основного
- * сканера. Адрес снят из собственного дампа libkolson.so. */
-#define KOLSON_VA_LAUNCHER_CHECK      0x0070EC90ULL
+/* Проверка лаунчера (инородные библиотеки в /proc/self/maps) — НЕ подтверждён.
+ * 0x0070EC90 / 0x0070EFC0 / 0x0071A9FC — не начала функций (xref на середины
+ * FUN_0080ec5c / FUN_0081aae4). Хук на середину функции уронит процесс.
+ * Без дизассемблера точный VA сканера лаунчера найти нельзя.
+ * install_hook() пропустит 0x0 — предупреждение лаунчера останется, но
+ * процесс не упадёт. Остальные хуки (ping, клиент-чек через interpose.c)
+ * продолжат работать. */
+#define KOLSON_VA_LAUNCHER_CHECK      0x0ULL
 
 /* Применение профилей оружия (FUN_003c8bd8) — не подтверждено. Умышленно не
  * хукается: замена на всепроходный возврат вызывает ошибку клиента о стандартных

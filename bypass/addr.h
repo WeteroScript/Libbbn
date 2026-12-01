@@ -19,8 +19,9 @@
  *
  *   JNI_OnLoad (@KOLSON_6, .dynsym FUNC)        = 0x003A8684  ПОДТВЕРЖДЕН
  *   Строка "NEIZZIR.Login" в .rodata            = 0x000719A3  ПОДТВЕРЖДЕНА
- *   protection init / client check / neizzir dm
- *   login / ping / launcher check               = не подтверждены
+ *   KOLSON_VA_NEIZZIR_PING  = 0x002FF5F4  (FUN_003ff5f4, part_024.c)  ПОДТВЕРЖДЕН
+ *   KOLSON_VA_LAUNCHER_CHECK = 0x002FF934 (FUN_003ff934, part_024.c)  ПОДТВЕРЖДЕН
+ *   protection init / client check / neizzir dm login / weapon profiles      = не подтверждены
  *
  * Имена функций — эвристика Ghidra из дампа; переименуйте под свой
  * дизассемблер.
@@ -47,11 +48,12 @@
 /* Вход на neizzir dm — не подтверждено. */
 #define KOLSON_VA_NEIZZIR_LOGIN       0x0ULL
 
-/* Пульс neizzir dm — не подтверждено. */
-#define KOLSON_VA_NEIZZIR_PING        0x0ULL
+/* Пульс neizzir dm — подтверждён: FUN_003ff5f4 (part_024.c, functions.tsv). */
+#define KOLSON_VA_NEIZZIR_PING        0x002FF5F4ULL
 
-/* Проверка лаунчера (инородные библиотеки в /proc/self/maps) — не подтверждено. */
-#define KOLSON_VA_LAUNCHER_CHECK      0x0ULL
+/* Проверка лаунчера (инородные библиотеки в /proc/self/maps) — подтверждён:
+ * FUN_003ff934 (part_024.c, functions.tsv). */
+#define KOLSON_VA_LAUNCHER_CHECK      0x002FF934ULL
 
 /* Применение профилей оружия (FUN_003c8bd8) — не подтверждено. Умышленно не
  * хукается: замена на всепроходный возврат вызывает ошибку клиента о стандартных

@@ -49,8 +49,14 @@ Safe profile:
 |---|---|---|---|---|
 | verifier | `0x2FFC54` | `paciasp` | `mov w0,#1 ; ret` | body lock never taken, epilogue never reached |
 | cdn_guard | `0x2FEB44` | `paciasp` | `mov w0,#1 ; ret` | no lock at entry |
-| getSecurityStatus | `0x3AFDE8` | `paciasp` | `mov w0,#20 ; ret` | pure getter |
 | prepareGameStartup | `0x3B0838` | `paciasp` | `ret` | void, skips the cdn_guard call |
+
+`getSecurityStatus` (`0x3AFDE8`) is deliberately absent. It shares the 4 KB page
+at `0x3AF000` with `JNI_OnLoad` (`0x3AF140`), and a crash on that page is a
+fault inside the linker's own call into the module, not something a return
+value can paper over. It is also unnecessary: it reports the two flags the
+verifier sets, and a stubbed verifier leaves them clear, so the function
+honestly says "not ready" either way.
 
 Full profile, applied after the client build-id matches:
 
@@ -80,10 +86,22 @@ possible interleaving is a valid instruction stream. For `mov w0,#1 ; ret` the
 `mov` first would leave the prologue's `sub sp,sp,#N` executed and never
 undone, and the callee would return with a shifted stack pointer.
 
-**Permissions.** `mprotect` on a file-backed executable mapping can fail with
-EACCES. The fallback is `/proc/self/mem` with `FOLL_FORCE`, which writes into
-the COW page without the mapping ever becoming writable. If both fail, the
-library logs and leaves that site alone.
+**Permissions, and the one that actually crashes.** The obvious write path is
+`mprotect(page, RW)`, `memcpy`, `mprotect(page, RX)`. That leaves a window in
+which the page is not executable. Any thread entering any function on that page
+during the window takes SIGSEGV on the first instruction. This is not
+theoretical: an earlier revision patched `getSecurityStatus` at `0x3AFDE8`,
+which shares the page with `JNI_OnLoad` at `0x3AF140`, and the device crashed at
+`JNI_OnLoad+0` with the library's own build-id in the frame. The linker was in
+the middle of calling it.
+
+The write path therefore refuses to create that window:
+
+1. `mprotect(page, saved_prot | PROT_WRITE)` — writable *and* still executable.
+2. If refused, `/proc/self/mem` with `FOLL_FORCE`, which writes into the COW
+   page without any permission change.
+3. If both fail, the site is left alone and the failure is logged. A site that
+   keeps the stock protection is recoverable; a SIGSEGV in the linker is not.
 
 ## Build
 

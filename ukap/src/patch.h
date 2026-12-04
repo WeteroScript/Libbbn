@@ -7,6 +7,7 @@
 namespace ukap {
 
 bool write_code(void* dst, const void* src, size_t len);
+bool read_page_prot(const void* addr, int* out_prot);
 bool read_code(const void* dst, void* out, size_t len);
 
 // Encode-only helpers. Return false when the encoding cannot represent the

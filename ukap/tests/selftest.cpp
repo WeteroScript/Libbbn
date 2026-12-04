@@ -150,9 +150,6 @@ int main(int argc, char** argv) {
             check(d0 == "mov w0, #0x1", "%s first word should be mov w0,#1, is %s",
                   s.name, d0.c_str());
             check(disasm_word(w[1]) == "ret", "%s second word should be ret", s.name);
-        } else if (std::strcmp(s.name, "getSecurityStatus") == 0) {
-            check(d0 == "mov w0, #0x14", "%s should return 20, is %s",
-                  s.name, d0.c_str());
         } else if (std::strcmp(s.name, "prepareGameStartup") == 0) {
             check(d0 == "ret", "%s should be a bare ret", s.name);
         } else if (std::strncmp(s.name, "master_gate_tbz", 15) == 0) {

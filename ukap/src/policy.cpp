@@ -10,7 +10,6 @@ constexpr uint32_t kNop     = 0xD503201F;
 
 constexpr uint32_t kVerifierOff        = 0x02FFC54u;
 constexpr uint32_t kCdnGuardOff        = 0x02FEB44u;
-constexpr uint32_t kSecurityStatusOff  = 0x03AFDE8u;
 constexpr uint32_t kPrepareStartupOff  = 0x03B0838u;
 constexpr uint32_t kRangeCheck1Off     = 0x0392DECu;
 constexpr uint32_t kRangeCheck2Off     = 0x0394BA8u;
@@ -53,12 +52,19 @@ const SitePatch kSites[] = {
     // cdn_guard: entry, same reasoning.
     {"cdn_guard",          kCdnGuardOff,       kPaciasp, {movz_w(0, 1),  kRet}, 2, Profile::Safe},
 
-    // getSecurityStatus: entry, returns 20.
-    {"getSecurityStatus",  kSecurityStatusOff, kPaciasp, {movz_w(0, 20), kRet}, 2, Profile::Safe},
-
     // prepareGameStartupNative: entry, returns void. Skips the cdn_guard
     // call the launcher makes on the way to starting the game.
     {"prepareGameStartup", kPrepareStartupOff, kPaciasp, {kRet, 0}, 1, Profile::Safe},
+
+    // getSecurityStatus is deliberately absent.
+    //
+    // Two reasons. It shares the 4K page at 0x3AF000 with JNI_OnLoad, so any
+    // permission change there risks faulting the linker's own entry into the
+    // library. And it is not needed: the status it returns is derived from the
+    // same two flags the verifier sets on success, and a stubbed verifier
+    // leaves those flags clear, so the function honestly reports "not ready"
+    // either way. Patching it would only replace an honest 10 with a lie, at
+    // the cost of touching the hottest page in the module.
 
     // range checks: entry, return 1.
     {"range_check_1",      kRangeCheck1Off,    kPaciasp, {movz_w(0, 1), kRet}, 2, Profile::Full},

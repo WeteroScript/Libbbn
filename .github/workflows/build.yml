@@ -1,0 +1,86 @@
+name: build
+
+on:
+  push:
+    paths:
+      - 'ukap/**'
+      - '.github/workflows/build.yml'
+  pull_request:
+    paths:
+      - 'ukap/**'
+  workflow_dispatch:
+
+jobs:
+  # Gate. Runs on the host, before any NDK work, and refuses to let a stale
+  # offset table reach an artifact. See ukap/tests/selftest.cpp.
+  selftest:
+    name: table selftest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (host)
+        run: |
+          cmake -S ukap -B build-selftest -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DUKAP_BUILD_SELFTEST=ON
+
+      - name: Build
+        run: cmake --build build-selftest --verbose
+
+      - name: Check table against the shipped libkolson.so
+        run: ./build-selftest/ukap_selftest libkolson.so
+
+  android:
+    name: android-${{ matrix.abi }}
+    needs: selftest
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            api: 24
+          - abi: armeabi-v7a
+            api: 24
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27
+          add-to-path: true
+
+      - name: Configure
+        run: |
+          cmake -S ukap -B build/${{ matrix.abi }} \
+            -DCMAKE_TOOLCHAIN_FILE="${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=${{ matrix.abi }} \
+            -DANDROID_PLATFORM=android-${{ matrix.api }} \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -G Ninja
+
+      - name: Build
+        run: cmake --build build/${{ matrix.abi }} --verbose
+
+      - name: Report
+        run: |
+          set -x
+          so=build/${{ matrix.abi }}/libukap.so
+          ls -l "$so"
+          readelf -h "$so"
+          readelf -lW "$so" | grep -E 'LOAD|GNU_RELRO|GNU_STACK'
+          readelf -dW "$so" | grep -E 'NEEDED|SONAME|FLAGS'
+          readelf -nW "$so" | grep -A2 'Build ID' || true
+          echo "exported dynamic symbols:"
+          nm -D --defined-only "$so" | head -30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libukap-${{ matrix.abi }}
+          path: build/${{ matrix.abi }}/libukap.so
+          if-no-files-found: error

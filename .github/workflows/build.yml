@@ -77,6 +77,22 @@ jobs:
           done
           ls -l dist
 
+      - name: record elf facts
+        run: |
+          {
+            echo "### android arm64"
+            echo
+            echo "| file | bytes | sha256 | needed |"
+            echo "|---|---|---|---|"
+            for so in dist/libkolson_bypass.so dist/libkolson_bypass_bare.so; do
+              size=$(stat -c%s "$so")
+              sha=$(sha256sum "$so" | cut -d' ' -f1)
+              deps=$(readelf -d "$so" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | paste -sd, -)
+              echo "| \`$(basename "$so")\` | $size | \`$sha\` | ${deps:-none} |"
+              echo "::notice title=$(basename "$so")::sha256=$sha bytes=$size needed=${deps:-none} soname=$(readelf -d "$so" | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: build (cmake cross-compile)
         run: |
           cmake -S bypass -B out/cmake \
@@ -148,6 +164,14 @@ jobs:
               -DSYS_read=0 -DSYS_write=1 -DSYS_close=3 -DSYS_openat=257 -DSYS_mprotect=10 \
               -o dist/host_test bypass/host_test.c
           ./dist/host_test libkolson.so
+
+      - name: record patch result
+        run: |
+          size=$(stat -c%s dist/libkolson.patched.so)
+          sha=$(sha256sum dist/libkolson.patched.so | cut -d' ' -f1)
+          orig=$(sha256sum libkolson.so | cut -d' ' -f1)
+          echo "patched 4/4 sites, $size bytes, sha256 \`$sha\` (input $orig)" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=libkolson.patched.so::sha256=$sha bytes=$size input=$orig sites=4/4"
 
       - uses: actions/upload-artifact@v4
         with:

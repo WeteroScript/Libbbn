@@ -1,0 +1,175 @@
+name: build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  NDK_VERSION: '26.1.10909125'
+  ANDROID_API: '24'
+  LIBKOLSON_SHA256: cb6ce6260e85c4475785ef19c386d129efb3c2ca82a7d221e9ddb76159bd02db
+
+jobs:
+  android:
+    name: android arm64 (ndk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: install ndk
+        run: |
+          sdkmanager --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION/ndk-build" --version
+
+      - name: build (ndk clang, build.sh)
+        run: |
+          mkdir -p dist
+          sh bypass/build.sh
+          cp bypass/prebuilt/libkolson_bypass.so dist/
+          cp bypass/prebuilt/libkolson_bypass_bare.so dist/
+
+      - name: verify elf
+        run: |
+          set -eu
+          for so in dist/libkolson_bypass.so dist/libkolson_bypass_bare.so; do
+            echo "== $so"
+            readelf -h "$so" | grep -q 'Machine:.*AArch64'
+            readelf -d "$so" | sed -n 's/.*Shared library: \[\(.*\)\]/  needed: \1/p'
+            readelf -d "$so" | grep -q 'SONAME'
+          done
+          # the freestanding build must not pull in any shared library
+          if readelf -d dist/libkolson_bypass_bare.so | grep -q NEEDED; then
+            echo "bare build has DT_NEEDED, that is wrong" >&2; exit 1
+          fi
+          # the jni build may only depend on bionic
+          for dep in $(readelf -d dist/libkolson_bypass.so | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+            case "$dep" in
+              libc.so|libdl.so|libm.so) echo "  ok dependency: $dep" ;;
+              *) echo "unexpected dependency: $dep" >&2; exit 1 ;;
+            esac
+          done
+          ls -l dist
+
+      - name: build (cmake cross-compile)
+        run: |
+          cmake -S bypass -B out/cmake \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM="android-$ANDROID_API" \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build out/cmake -j"$(nproc)"
+          readelf -h out/cmake/libkolson_bypass.so | grep -q 'Machine:.*AArch64'
+          cp out/cmake/libkolson_bypass.so dist/libkolson_bypass-cmake.so
+
+      - name: compile java wrapper
+        run: |
+          javac -Xlint:all -d out/classes bypass/KolsonBypass.java
+          find out/classes -name '*.class'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: dist/
+          if-no-files-found: error
+
+  host:
+    name: host tools and self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: check input binary
+        run: |
+          sha256sum libkolson.so
+          echo "$LIBKOLSON_SHA256  libkolson.so" | sha256sum -c -
+
+      - name: build offline patcher
+        run: |
+          mkdir -p dist
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -o dist/kolson_bypass bypass/kolson_bypass.c
+
+      - name: patch file
+        run: |
+          ./dist/kolson_bypass libkolson.so dist/libkolson.patched.so all
+
+      - name: verify patched words
+        run: |
+          python3 - <<'PY'
+          import hashlib, sys
+
+          sites = {
+              0x2CC874: 0x2A1F03E0,  # weapon
+              0x1F7E64: 0x2A1F03E8,  # mask
+              0x1F7EBC: 0x2A1F03E0,  # mask
+              0x4189DC: 0x52800033,  # prepare
+          }
+          name = "dist/libkolson.patched.so"
+          data = open(name, "rb").read()
+          bad = 0
+          for off, want in sites.items():
+              got = int.from_bytes(data[off:off + 4], "little")
+              ok = got == want
+              bad += not ok
+              print(f"  0x{off:08x}  {got:08x} (want {want:08x})  {'ok' if ok else 'FAIL'}")
+          print("  size", len(data), "sha256", hashlib.sha256(data).hexdigest())
+          sys.exit(1 if bad else 0)
+          PY
+
+      - name: self-test (mapped image)
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -D_GNU_SOURCE -DKOLSON_HOST_TEST \
+              -DSYS_read=0 -DSYS_write=1 -DSYS_close=3 -DSYS_openat=257 -DSYS_mprotect=10 \
+              -o dist/host_test bypass/host_test.c
+          ./dist/host_test libkolson.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-linux
+          path: |
+            dist/kolson_bypass
+            dist/libkolson.patched.so
+            dist/host_test
+          if-no-files-found: error
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, host]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: checksums
+        run: |
+          cd artifacts
+          find . -type f ! -name 'sha256sums.txt' -exec sha256sum {} \; | sort -k2 > sha256sums.txt
+          cat sha256sums.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/android-arm64/*
+            artifacts/host-linux/*
+            artifacts/sha256sums.txt
+          body: |
+            arm64 patcher for libkolson.so (Neizzir DM).
+
+            `libkolson_bypass.so` — NDK build, JNI + ELF constructor, links bionic.
+            `libkolson_bypass_bare.so` — freestanding, no DT_NEEDED.
+            `libkolson.patched.so` — offline-patched library, 4/4 sites verified.

@@ -17,14 +17,23 @@
 
 ## Сборка
 
-Непрерывная сборка — `.github/workflows/build.yml` (GitHub Actions, ubuntu-latest, Android NDK 26.1.10909125, API 24). Запускается на каждый push и на теги `v*`; на теге публикует release с артефактами и `sha256sums.txt`. CI собирает три варианта и прогоняет проверки:
+Непрерывная сборка — `.github/workflows/build.yml`: GitHub Actions, `ubuntu-latest`, NDK с образа (fallback — закреплённый r26d), API 24. Запуск на каждый push и на теги `v*`; на теге публикуется release с артефактами и `sha256sums.txt`. Хэши и список `NEEDED` печатаются в summary прогона и в check-аннотации.
 
-| артефакт | чем собрано | зависимости |
-|---|---|---|
-| `libkolson_bypass.so` | NDK clang, `aarch64-linux-android24` | `libc.so`, `libdl.so` |
-| `libkolson_bypass-cmake.so` | CMake + `android.toolchain.cmake`, `arm64-v8a` | `libc.so`, `libdl.so` |
-| `libkolson_bypass_bare.so` | NDK clang, `-nostdlib` | нет |
-| `libkolson.patched.so` | офлайн-патчер на хосте | — |
+| артефакт | чем собрано | размер | sha256 | зависимости |
+|---|---|---|---|---|
+| `libkolson_bypass.so` | NDK clang, `aarch64-linux-android24`, JNI | 10 896 | `d4f164fbbae025805e4cded9babb4820b2c5a49a0f94f284e6e4d5f97f935d75` | `libc.so`, `libdl.so` |
+| `libkolson_bypass_bare.so` | NDK clang, `-nostdlib` | 5 560 | `c081f4fa249d92e54581127a80d6a5941edce46027476703c28533f128a02562` | нет |
+| `libkolson_bypass-cmake.so` | CMake + `android.toolchain.cmake`, `arm64-v8a` | — | — | `libc.so`, `libdl.so` |
+| `libkolson.patched.so` | офлайн-патчер на хосте, 4/4 точек | 8 647 560 | `6d3d0bb08b4f7f9ac695ea8e9a8fdc53f4be35b95bde87997793c60bba990043` | — |
+
+Что проверяет CI, помимо компиляции:
+
+- `Machine: AArch64`, наличие `SONAME`, у `bare`-варианта — отсутствие `DT_NEEDED`, у JNI-варианта — зависимости только из bionic;
+- CMake-сборка тем же исходником (`bypass/CMakeLists.txt`);
+- `javac -Xlint:all` для `KolsonBypass.java`;
+- sha256 входной `libkolson.so` до патча (иначе шаг падает — адреса привязаны к сборке);
+- офлайн-патч и сверка четырёх слов в результате;
+- хостовый самотест на смапленном образе (4/4).
 
 Локально:
 
@@ -33,9 +42,7 @@ sh bypass/build.sh                              # Zig из PyPI, только fr
 ANDROID_NDK=~/android-ndk sh bypass/build.sh    # NDK: JNI-вариант + freestanding
 ```
 
-`build.sh` пишет в `bypass/prebuilt/`, печатает sha256, `Machine`, список `NEEDED` и прогоняет хостовый самотест на `libkolson.so` из корня репозитория, если он там есть.
-
-Версия в репозитории — freestanding, собранная Zig 0.17.1: `bypass/prebuilt/libkolson_bypass_bare.so`, 19 680 байт, sha256 `0152e8a6ec9e7de212f444a51a155854191985e277e7b4e828f93bdf5687cdc6`, без `DT_NEEDED` и без неразрешённых символов. Шаги сборки воспроизводимы бит-в-бит.
+`build.sh` пишет в `bypass/prebuilt/`, печатает sha256, `Machine`, список `NEEDED` и прогоняет самотест на `libkolson.so` из корня репозитория, если он там есть. Версия Zig воспроизводима бит-в-бит, но даёт другой файл, чем NDK (`19 680` байт, sha256 `0152e8a6…87cdc6`), — это та же логика, другая линковка.
 
 ## Использование
 

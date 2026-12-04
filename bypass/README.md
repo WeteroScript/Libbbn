@@ -153,6 +153,18 @@ result: 4/4 sites patched in mapped image
 | `KolsonBypass.java` | обёртка для варианта с JNI |
 | `prebuilt/libkolson_bypass_bare.so` | собранный freestanding-артефакт |
 
+## Снять лог
+
+Сообщение сервера без кода причины не разобрать, поэтому лог нужен целиком.
+
+| где | чем | файл |
+|---|---|---|
+| ПК (Linux/macOS) | `sh tools/kolson_log.sh` | `~/Downloads/kolson-<дата>.txt` |
+| ПК (Windows) | `powershell -ExecutionPolicy Bypass -File tools\kolson_log.ps1` | `%USERPROFILE%\Downloads\kolson-<дата>.txt` |
+| телефон с root | `su -c 'sh tools/kolson_log_root.sh'` | `/sdcard/Download/kolson-<дата>.txt` |
+
+Скрипты сами чистят буфер, пишут в файл и по Enter печатают размер, число строк и первое совпадение по `kolson|shadowhook|neizzir|umbrella`. Без root лог чужого процесса на телефоне не снять: Android отдаёт приложению только его собственный лог, поэтому вариант «просто приложение-логгер» не работает — нужен adb или root.
+
 ## Границы
 
 - Патчится только клиент; решение о билете принимает сервер.

@@ -44,18 +44,57 @@ ANDROID_NDK=~/android-ndk sh bypass/build.sh    # NDK: JNI-вариант + free
 
 `build.sh` пишет в `bypass/prebuilt/`, печатает sha256, `Machine`, список `NEEDED` и прогоняет самотест на `libkolson.so` из корня репозитория, если он там есть. Версия Zig воспроизводима бит-в-бит, но даёт другой файл, чем NDK (`19 680` байт, sha256 `0152e8a6…87cdc6`), — это та же логика, другая линковка.
 
-## Использование
+## Что класть в APK
 
-```java
-System.loadLibrary("kolson");         // libkolson.so должна быть загружена первой
-System.loadLibrary("kolson_bypass");  // .init_array и JNI_OnLoad патчат её на месте
+В APK идёт **`libkolson_bypass.so`** — NDK-сборка (`aarch64-linux-android24`, sha256 `d4f164fb…f935d75`), рядом с `libkolson.so`:
+
+```
+lib/arm64-v8a/libkolson.so          # уже есть в APK, не трогать
+lib/arm64-v8a/libkolson_bypass.so   # добавить
 ```
 
-Коды возврата `kolson_bypass_refresh()`: `0` — заплачено, `2` — сборка не совпала, `3` — `mprotect` не удался, `4` — `libkolson.so` не загружена.
+Что важно:
 
-Порядок работы: разбор `/proc/self/maps` (сырые `openat/read`), сверка четырёх слов, `mprotect(PROT_READ|PROT_WRITE|PROT_EXEC)` со страницей 4K → 16K → 64K (первая удачная), запись, `ic ivau` + `dsb ish; isb`, возврат `PROT_READ|PROT_EXEC`.
+- только `arm64-v8a`: `libkolson.so` — AArch64, на 32-битном устройстве патчер не загрузится (нет совпадающей ABI). Если APK сплитован по ABI — класть в сплит `arm64-v8a`, в `base` не надо.
+- имя файла менять нельзя: `System.loadLibrary("kolson_bypass")` ищет ровно `libkolson_bypass.so` в `nativeLibraryDir`.
+- в `assets/` не класть — линкер там ничего не ищет. Исключение — если в манифесте `android:extractNativeLibs="false"` и `.so` лежит в `lib/` несжатым (несжатие делает `zipalign -p 4` или `bundletool`, apktool сам по себе может сжать).
+- подпись после правки обязательна: APK пересобрать, `zipalign -p 4`, `apksigner sign`. Старая подпись недействительна, обновление «поверх» из стора не встанет.
 
-Логи идут в fd 2 — на Android это обычно `/dev/null`, на хосте видно.
+`libkolson_bypass_bare.so` — тот же патч без зависимостей от libc (5 560 байт в NDK-сборке, `19 680` в Zig-сборке). Он тоже годится: переименовать в `libkolson_bypass.so`. Разница только в реализации (`dl_iterate_phdr` против собственного разбора `/proc/self/maps`), набор патчей и экспорт `JNI_OnLoad` одинаковые.
+
+## Загрузка и вызов
+
+Порядок обязателен: `libkolson.so` уже должна быть в процессе, патч идёт по её страницам.
+
+```java
+System.loadLibrary("kolson");         // грузит игра
+System.loadLibrary("kolson_bypass");  // .init_array и JNI_OnLoad патчат на месте
+```
+
+В smali — рядом с существующей загрузкой `kolson`:
+
+```smali
+const-string v0, "kolson_bypass"
+invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
+```
+
+Статус можно спросить у самой библиотеки (символ `Java_com_blackhub_bronline_neizzir_KolsonBypass_apply`):
+
+```smali
+invoke-static {}, Lcom/blackhub/bronline/neizzir/KolsonBypass;->apply()I
+move-result v0
+```
+
+| код | значение |
+|---|---|
+| `0` | все 4 точки записаны |
+| `2` | сборка `libkolson.so` не совпала, ничего не записано |
+| `3` | `mprotect` не удался (страницы только для чтения) |
+| `4` | `libkolson.so` ещё не загружена |
+
+Логов в logcat нет: библиотека пишет в fd 2, а он на Android обычно указывает в `/dev/null`. Единственный наблюдаемый признак — поведение игры и код возврата `apply()`.
+
+Точку, где игра вызывает `System.loadLibrary("kolson")`, в `classes4.dex` и `classes8.dex` найти не удалось: там есть только `com/blackhub/bronline/neizzir/KolsonLibrary` с нативами `prepareGameStartup`, `renderFrame`, `updateRenderScreen` и строка `kolson` в пуле строк. Если нужен точный файл — искать в остальных dex по `loadLibrary`.
 
 ## Офлайн-режим
 

@@ -253,6 +253,15 @@ __attribute__((visibility("default"))) i32 JNI_OnLoad(void *vm, void *reserved)
 
 __attribute__((visibility("default"))) i32 kolson_bypass_version(void) { return 1; }
 
+/* com.blackhub.bronline.neizzir.KolsonBypass.apply()I — optional status call. */
+__attribute__((visibility("default"))) i32
+Java_com_blackhub_bronline_neizzir_KolsonBypass_apply(void *env, void *cls)
+{
+    (void)env;
+    (void)cls;
+    return kolson_bypass_refresh();
+}
+
 static void bypass_ctor(void) { kolson_bypass_refresh(); }
 
 __attribute__((used, section(".init_array")))

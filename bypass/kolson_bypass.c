@@ -297,6 +297,15 @@ int32_t JNI_OnLoad(void *vm, void *reserved)
     return 0x00010006; /* JNI_VERSION_1_6 */
 }
 
+/* com.blackhub.bronline.neizzir.KolsonBypass.apply()I — optional status call. */
+__attribute__((visibility("default")))
+int32_t Java_com_blackhub_bronline_neizzir_KolsonBypass_apply(void *env, void *cls)
+{
+    (void)env;
+    (void)cls;
+    return kolson_bypass_refresh();
+}
+
 __attribute__((constructor)) static void bypass_ctor(void)
 {
     kolson_bypass_refresh();

@@ -75,6 +75,14 @@ jobs:
               *) echo "unexpected dependency: $dep" >&2; exit 1 ;;
             esac
           done
+          # the loading contract: the VM looks this up by name, and the java
+          # wrapper calls the second one
+          for so in dist/libkolson_bypass.so dist/libkolson_bypass_bare.so; do
+            syms=$(nm -D --defined-only "$so" | awk '{print $3}')
+            echo "$syms" | grep -qx JNI_OnLoad
+            echo "$syms" | grep -qx Java_com_blackhub_bronline_neizzir_KolsonBypass_apply
+          done
+          echo "exports: JNI_OnLoad, ..._KolsonBypass_apply"
           ls -l dist
 
       - name: record elf facts

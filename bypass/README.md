@@ -21,8 +21,8 @@
 
 | артефакт | чем собрано | размер | sha256 | зависимости |
 |---|---|---|---|---|
-| `libkolson_bypass.so` | NDK clang, `aarch64-linux-android24`, JNI | 10 896 | `d4f164fbbae025805e4cded9babb4820b2c5a49a0f94f284e6e4d5f97f935d75` | `libc.so`, `libdl.so` |
-| `libkolson_bypass_bare.so` | NDK clang, `-nostdlib` | 5 560 | `c081f4fa249d92e54581127a80d6a5941edce46027476703c28533f128a02562` | нет |
+| `libkolson_bypass.so` | NDK clang, `aarch64-linux-android24`, JNI | 11 088 | `dd6514ddcfb61186a71349e00e7cc4704e90817ca9a74817824788a1ea0b3464` | `libc.so`, `libdl.so` |
+| `libkolson_bypass_bare.so` | NDK clang, `-nostdlib` | 5 752 | `27874f1ef597a22be6e472730b06a1f0314a4ab31616a92558ec9b4f1c4ac491` | нет |
 | `libkolson_bypass-cmake.so` | CMake + `android.toolchain.cmake`, `arm64-v8a` | — | — | `libc.so`, `libdl.so` |
 | `libkolson.patched.so` | офлайн-патчер на хосте, 4/4 точек | 8 647 560 | `6d3d0bb08b4f7f9ac695ea8e9a8fdc53f4be35b95bde87997793c60bba990043` | — |
 
@@ -42,11 +42,11 @@ sh bypass/build.sh                              # Zig из PyPI, только fr
 ANDROID_NDK=~/android-ndk sh bypass/build.sh    # NDK: JNI-вариант + freestanding
 ```
 
-`build.sh` пишет в `bypass/prebuilt/`, печатает sha256, `Machine`, список `NEEDED` и прогоняет самотест на `libkolson.so` из корня репозитория, если он там есть. Версия Zig воспроизводима бит-в-бит, но даёт другой файл, чем NDK (`19 680` байт, sha256 `0152e8a6…87cdc6`), — это та же логика, другая линковка.
+`build.sh` пишет в `bypass/prebuilt/`, печатает sha256, `Machine`, список `NEEDED` и прогоняет самотест на `libkolson.so` из корня репозитория, если он там есть. Версия Zig воспроизводима бит-в-бит, но даёт другой файл, чем NDK (`20 056` байт, sha256 `abb3c0ee…5c0`), — это та же логика, другая линковка.
 
 ## Что класть в APK
 
-В APK идёт **`libkolson_bypass.so`** — NDK-сборка (`aarch64-linux-android24`, sha256 `d4f164fb…f935d75`), рядом с `libkolson.so`:
+В APK идёт **`libkolson_bypass.so`** — NDK-сборка (`aarch64-linux-android24`, sha256 `dd6514dd…b3464`), рядом с `libkolson.so`:
 
 ```
 lib/arm64-v8a/libkolson.so          # уже есть в APK, не трогать
@@ -60,7 +60,7 @@ lib/arm64-v8a/libkolson_bypass.so   # добавить
 - в `assets/` не класть — линкер там ничего не ищет. Исключение — если в манифесте `android:extractNativeLibs="false"` и `.so` лежит в `lib/` несжатым (несжатие делает `zipalign -p 4` или `bundletool`, apktool сам по себе может сжать).
 - подпись после правки обязательна: APK пересобрать, `zipalign -p 4`, `apksigner sign`. Старая подпись недействительна, обновление «поверх» из стора не встанет.
 
-`libkolson_bypass_bare.so` — тот же патч без зависимостей от libc (5 560 байт в NDK-сборке, `19 680` в Zig-сборке). Он тоже годится: переименовать в `libkolson_bypass.so`. Разница только в реализации (`dl_iterate_phdr` против собственного разбора `/proc/self/maps`), набор патчей и экспорт `JNI_OnLoad` одинаковые.
+`libkolson_bypass_bare.so` — тот же патч без зависимостей от libc (5 752 байта в NDK-сборке, `20 056` в Zig-сборке). Он тоже годится: переименовать в `libkolson_bypass.so`. Разница только в реализации (`dl_iterate_phdr` против собственного разбора `/proc/self/maps`), набор патчей и экспорт `JNI_OnLoad` одинаковые.
 
 ## Загрузка и вызов
 

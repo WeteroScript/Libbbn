@@ -81,7 +81,27 @@
 нативная библиотека). Поэтому по этим двум файлам dex нельзя указать строку кода,
 которая ставит вердикт, — только перечень условий, которые разбор проверяет.
 
-## 6. Как снимать лог правильно
+## 6. Ключ и билет — разные вещи
+
+| Что | Кто проверяет | Где видно |
+|---|---|---|
+| Ключ (`key` + `android_id` + `device`) | сервер автора по `POST /api/verify` (`https://cdn.kolson.online/api/`, зеркала `85.193.87.60:5012`, `162.19.254.18:5012`), ответ `VerifyKeyResponse{is_key,is_premium,is_subscribed,message}` | `files/NEIZZIR/status.txt`, лог `Status saved: Premium` |
+| Билет на DM | сервер авторизации; клиент передаёт posture и находки | `game ticket posture=0x… findings=…`, `game ticket denied`, `game_ticket_posture_denied` |
+| Соединение с DM | библиотека: `direct join endpoint=%s:%u valid=%d`, TLS-мост `KolsonTlsBridge` | `KOLSON_DM`, `KolsonAuth` |
+
+`KolsonTlsBridge` (dex8) — это транспорт: TLS 1.3/1.2, SNI `kolson.online`, пиннинг
+ключа сервера для `85.193.87.60` / `162.19.254.18` (`pinForHost`, `openOnce` →
+`server key is not the pinned one`), attested-ключ в `AndroidKeyStore` (`tee`,
+`strongbox`, `software-compat`), `getDevicePostureFlags()` (su-пути, `magisk`,
+`test-keys`), `installServerPolicy()` (`kolson/servers.json[.sig]` → `NEIZZIR/policy`).
+Вызовов `KolsonTlsBridge.open(...)` в `classes4.dex`/`classes8.dex` нет — мост
+дёргает нативная сторона либо компонент, которого в наборе нет.
+
+Ключ в DM-соединение не попадает: в либе проверки ключа нет (§7 `PROTECTION-ANALYSIS.md`),
+сети у либы нет. То есть «сервер проверяет по ключу» верно только для `/api/verify`;
+сам DM-сервер видит билет, а не ключ.
+
+## 7. Как снимать лог правильно
 
 ```sh
 adb logcat -c

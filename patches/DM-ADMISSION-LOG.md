@@ -123,23 +123,25 @@ adb exec-out run-as com.br.top cat files/support/neizzir-support-*.zip > support
 ответ «билет не запрашивался / отказ posture / отказ сервера» будет виден в нём
 дословно, без догадок.
 
-## 8. Почему подмена хоста (в т.ч. поддомен) не проходит
+## 8. Подмена хоста: что проверено
 
-Проверено по `classes8.dex`, `KolsonTlsBridge`:
+Проверено по `classes8.dex`:
 
 | Механизм | Метод | Факт |
 |---|---|---|
-| Таблица пинов по точному имени хоста | `pinForHost(String)` | `equals("85.193.87.60")` → `RU_SPKI_SHA256`, `equals("162.19.254.18")` → `EU_SPKI_SHA256`, иначе `null` |
-| Проверка до рукопожатия | `KolsonTlsBridge$PinOnlyTrustManager.checkServerTrusted` | `SHA-256(publicKey.encoded)` сравнивается с пином; при несовпадении `server pin mismatch`, при ошибке `server pin check failed`, пустая цепочка → `empty server certificate chain` |
-| Проверка после рукопожатия | `openOnce(...)` | повторное сравнение `SHA-256(SPKI)` через `constantTimeEquals`; при несовпадении `server key is not the pinned one`, без сертификата `no server certificate` |
-| Имя в TLS | `applyServerName(SSLSocket)` | SNI **всегда** `kolson.online`, независимо от адреса |
-| Список серверов | `KolsonServerPolicySync` | `servers.json` + `servers.json.sig`, `POLICY_PUBLIC_KEY`, подпись проверяется нативом (`verifyNative([B,[B)Z`), затем `isAllowedUrl` |
-| Установка политики | `KolsonTlsBridge.installServerPolicy()` | копирует `kolson/servers.json[.sig]` в `NEIZZIR/policy`, причины `no_context` / `rename_policy` / `rename_signature` |
+| Пины по точному имени хоста | `pinForHost(String)` | `equals("85.193.87.60")` -> `RU_SPKI_SHA256`, `equals("162.19.254.18")` -> `EU_SPKI_SHA256`, иначе `null` |
+| Источник пина | `open(...)` | `pinForHost(host)` вызывается внутри `open`, пин передаётся в `openOnce(...)` |
+| Проверка до рукопожатия | `KolsonTlsBridge$PinOnlyTrustManager.checkServerTrusted` | `SHA-256(publicKey.encoded)` против пина; `server pin mismatch`, `server pin check failed`, `empty server certificate chain` |
+| Проверка после рукопожатия | `openOnce(...)` | повторное сравнение SPKI через `constantTimeEquals`; `server key is not the pinned one`, `no server certificate` |
+| Имя в TLS | `applyServerName(SSLSocket)` | SNI всегда `kolson.online` |
+| Каталог серверов | `KolsonServerPolicySync` | `servers.json` + `.sig`, `POLICY_PUBLIC_KEY`, подпись проверяет натив (`verifyNative([B,[B)Z`), затем `isAllowedUrl` |
 
-`constantTimeEquals` при разной длине массивов сразу возвращает `false`, поэтому
-для неизвестного хоста (`pin == null`) проверка не проходит — соединение падает,
-а не «принимается как доверенное». Итог: поддомен/свой хост не даёт ни валидного
-пина, ни валидной подписи каталога.
+Область действия этих проверок — **только нативный TLS-мост**. Ключевой API
+клиента через мост не ходит: `CertificatePinner`, `sslSocketFactory`,
+`hostnameVerifier` в `classes4.dex`/`classes8.dex` — 0 вхождений, а зеркала
+заданы как `http://85.193.87.60:5012` и `http://162.19.254.18:5012`.
 
-Отдельно: решение о входе принимает DM-сервер, а не клиент. Даже полностью
-«свой» сервер в каталоге — это другой сервер, билет на чужой DM он не выдаёт.
+Чего в артефактах нет: кода, который запрашивает и проверяет билет
+(`game ticket ...` отсутствует в обоих dex и в `libkolson.so`; вызовов
+`KolsonTlsBridge.open` в dex нет). Поэтому про стойкость билета и про то,
+что именно проверяет DM-сервер, здесь ничего не утверждается.

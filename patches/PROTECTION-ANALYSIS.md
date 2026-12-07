@@ -68,3 +68,15 @@
 ## 6. Статус проверки
 
 Запуск на Android не выполнялся. Лог устройства показал: `loader hooks ready: pointerBits=64 policy=1 reference=555e4c0b` (успешная ветка `0x2cc87c`), `endpoint profile applied: protected=1 ok=1 generation=2`, `KeyManager: initSecurity OK`, `KeyManager: Status saved: Free` — то есть проверки совместимости не блокируют, а статус ключа без Premium.
+
+## 7. Ключ и авторизация внутри libkolson.so
+
+`JNI_OnLoad` (`0x3af140`) делает три регистрации:
+
+1. `RegisterNatives` с таблицей на 7 записей (`0x86b758` в `.bss`, заполняется в рантайме), класс берётся из кэша `0x86a8f0`. По составу это нативы моста `KolsonCustomBridge`: в dex их ровно семь — `nativeText`, `nativeValidate`, `nativeSnapshot`, `nativePrepare`, `nativeReserve`, `nativeDecide`, `nativeStatus`.
+2. Одиночная запись `prepareGameStartupNative ()V` → `0x3b0838` (вызывает `0x23046c`, затем `0x6afe78`, флаг `0x86a910`).
+3. Одиночная запись `getSecurityReason ()Ljava/lang/String;` → `0x3b08dc`: `NewStringUTF(env, "")`, строка `0x6ffcf` пустая.
+
+Отсюда: проверки ключа в библиотеке нет. Слов `license`, `activation`, `subscription`, `trial` в файле нет; единственное вхождение `Premium` — UI-строка ImGui (`0x73982`, `##value  Premium custom-number`). Строки `getPackageInfo`, `getPackageManager`, `android/app/ActivityThread`, `android/content/pm/PackageManager` присутствуют, но подтверждённой точки вызова я не нашёл, поэтому утверждать их использование не буду.
+
+Проверка ключа целиком в dex: `KeyManager` → `POST /api/verify` с `key`, `android_id`, `device`; библиотека в этой цепочке не участвует и причину не сообщает (всегда пустая строка).

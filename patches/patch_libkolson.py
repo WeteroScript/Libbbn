@@ -9,6 +9,7 @@ Groups:
   checks       client build-ID verdict, client signature bytes, client pointer
                slots and the KOLSON_WEAPON data words
   mem-monitor  the /proc/self/mem inotify watcher
+  zero         the bodies of the remaining check helpers themselves
 """
 import argparse
 import hashlib
@@ -33,6 +34,14 @@ EDITS = [
     ('checks', 'KOLSON_WEAPON data words, block 1', 0x2CCA04, 0x54FFF641, NOP),
     ('checks', 'KOLSON_WEAPON data words, block 2', 0x2CCA34, 0x54FFF4C1, NOP),
     ('mem-monitor', 'mem watcher entry (FUN_002ff4e8)', 0x1FF4E8, 0xD503233F, RET),
+    # zero group: remove the remaining checks themselves, not just their verdict
+    ('zero', 'ELF header + Build ID helper (FUN_003ff8d0) prologue', 0x2FF8D0, 0xD503233F, MOV_W0_1),
+    ('zero', 'ELF header + Build ID helper, skip body', 0x2FF8D4, 0xD10343FF, RET),
+    ('zero', 'module identity + readability helper (0x30038c) prologue', 0x30038C, 0xD503233F, MOV_W0_1),
+    ('zero', 'module identity + readability helper, skip body', 0x300390, 0xD102C3FF, RET),
+    ('zero', 'module path prefix helper (0x2ccb78) prologue', 0x2CCB78, 0xD503233F, MOV_W0_1),
+    ('zero', 'module path prefix helper, skip body', 0x2CCB7C, 0xD10383FF, RET),
+    ('zero', 'cdn_guard check body (FUN_003feb44)', 0x2FEB44, 0xD503233F, RET),
 ]
 
 
@@ -43,6 +52,7 @@ def main():
     parser.add_argument('output', type=Path, help='new output file; must not exist')
     parser.add_argument('--no-checks', action='store_true', help='skip the checks group')
     parser.add_argument('--no-mem-monitor', action='store_true', help='skip the mem-monitor group')
+    parser.add_argument('--no-zero', action='store_true', help='skip the zero group (helper bodies)')
     args = parser.parse_args()
 
     skip = set()
@@ -50,6 +60,8 @@ def main():
         skip.add('checks')
     if args.no_mem_monitor:
         skip.add('mem-monitor')
+    if args.no_zero:
+        skip.add('zero')
 
     data = bytearray(args.input.read_bytes())
     digest = hashlib.sha256(data).hexdigest()

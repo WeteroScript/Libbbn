@@ -10,7 +10,8 @@ GNU Build ID в выходных файлах не пересчитываетс�
 | --- | --- | --- |
 | `libkolson-checks-disabled.so` | 10 инструкций: проверки клиента | `d6c8f2863f3ea502903fcd48c72ed051ee0c322471771aeb697d2b678a8c6310` |
 | `libkolson-mem-monitor-disabled.so` | 1 инструкция: монитор `/proc/self/mem` | `9b839cda123a5efc8b7c6622715e9833775d5948222e79182fec4d7e12adbca0` |
-| `libkolson-patched.so` | всё перечисленное ниже, 11 инструкций | `29ddffdb2175f8f6859bf8ee7a6cbb175c08f1c63c7deab438d3b56ee4e4817b` |
+| `libkolson-patched.so` | все проверки-вердикты + монитор, 11 инструкций | `29ddffdb2175f8f6859bf8ee7a6cbb175c08f1c63c7deab438d3b56ee4e4817b` |
+| `libkolson-nochecks.so` | то же плюс вырезанные тела helper-функций, 18 инструкций | `f87f81195827548d70b7a72c62c6bee454bf045f6089fb30b301fcf1ffd76171` |
 
 ## Изменения в libkolson-patched.so
 
@@ -37,12 +38,26 @@ GNU Build ID в выходных файлах не пересчитываетс�
 - `FUN_003ff244` — проверка того, что клиент уже инициализирован; это не проверка сборки.
 - `0x2feb44` (`cdn_guard`, строки `cdn_guard:unsupported_client_skipped` и `cdn_guard:native_order_verified`) не изменён. По коду он не отклоняет клиента, а пропускает часть функциональности; его точная роль не подтверждена.
 
+## Группа zero (только в libkolson-nochecks.so)
+
+| ELF VA | было | стало | что вырезано |
+| --- | --- | --- | --- |
+| `0x2ff8d0` + `0x2ff8d4` | `paciasp`, `sub sp,#0xd0` | `mov w0,#1`, `ret` | тело проверки ELF-заголовка и GNU Build ID целиком |
+| `0x30038c` + `0x300390` | `paciasp`, `sub sp,#0xb0` | `mov w0,#1`, `ret` | проверка принадлежности диапазона модулю `libblackrussia-client.so` (поиск строки в имени модуля) |
+| `0x2ccb78` + `0x2ccb7c` | `paciasp`, `sub sp,#0xe0` | `mov w0,#1`, `ret` | проверка пути модуля (префиксы по `0x760c9e`, `0x6d0f04`) и читаемости |
+| `0x2feb44` | `paciasp` | `ret` | тело `cdn_guard` (сверка байтов клиента и лог) |
+
+`v0`-`v3` регистры не затрагиваются: функции возвращают `w0 = 1`, стек не выделяется, поэтому парного `autiasp` не требуется. У вызывающих (`0x2ff810`, `0x2fffc4`, `0x2ffff8`, `0x301b24`, 11 точек вызова `0x2ccb78`) структуры инициализируются до вызова, поэтому пустые значения остаются корректными.
+
+Не вырезано сознательно: `0x300540` — единственная функция, которая проверяет, что адрес вообще читается, перед `ldr`; сравнений с клиентом в ней нет. `FUN_003ff244` — состояние «клиент уже инициализирован»: если вернуть 1 всегда, установщики хуков работают с нулевой базой и падают.
+
 ## Воспроизведение
 
 Из корня репозитория, выходной файл не должен существовать:
 
 ```sh
-python3 patches/patch_libkolson.py libkolson.so patches/libkolson-new.so
+python3 patches/patch_libkolson.py libkolson.so patches/libkolson-new.so            # 18 правок
+python3 patches/patch_libkolson.py libkolson.so patches/libkolson-v11.so --no-zero  # 11 правок
 python3 patches/patch_libkolson.py libkolson.so patches/libkolson-only-mem.so --no-checks
 python3 patches/patch_libkolson.py libkolson.so patches/libkolson-only-checks.so --no-mem-monitor
 python3 patches/disable_mem_monitor.py libkolson.so patches/libkolson-mem-only.so
